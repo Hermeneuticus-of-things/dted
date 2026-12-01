@@ -522,18 +522,18 @@ class MotorWhisper:
         faza: Callable[[str], None] | None = None,
         rapid: bool = False,
         provizoriu: bool = False,
+        context: str = "",
     ) -> Rezultat:
         """Transcrie un fișier audio sau un tablou numpy mono float32.
 
         ``progres`` primește o fracțiune între 0 și 1, iar ``faza`` mesaje
         scurte, în română, pentru afișare.
 
-        ``rapid=True`` (folosit la dictare) alege viteza în locul rafinamentului:
-        fără timpii de cuvinte și cu o singură ipoteză (beam 1) — bucata scurtă
-        de dictare apare pe ecran cât mai repede. La fișiere rămâne varianta
-        de calitate maximă. ``provizoriu=True`` e transcrierea live a ferestrei
-        care încă crește (afișare cuvânt cu cuvânt); nu mai are nevoie nici de
-        filtrul VAD, care ar putea tăia ultimul cuvânt rostit.
+        ``rapid=True`` (folosit la dictare) renunță la timpii de cuvinte:
+        pe bucata provizorie (``provizoriu=True``) folosește beam 1 și fără VAD
+        pentru afișare imediată cuvânt cu cuvânt; pe bucata finală de dictare
+        folosește beam 3 + contextul ultimelor cuvinte dictate (``context``)
+        pentru a elimina tăierile și halucinațiile. La fișiere rămâne beam 5.
         """
         # Cererea se poate anula și cât timp se încarcă modelul (zeci de secunde):
         # semnalul se șterge înainte de încărcare și se verifică după ea.
@@ -551,7 +551,9 @@ class MotorWhisper:
             faza("Transcriu…")
         start = time.time()
         try:
-            segmente_rezultat, info = self._ruleaza(sursa, limba_faster, termeni, progres, rapid, provizoriu)
+            segmente_rezultat, info = self._ruleaza(
+                sursa, limba_faster, termeni, progres, rapid, provizoriu, context
+            )
         except Anulat:
             raise
         except Exception as exc:
@@ -562,7 +564,9 @@ class MotorWhisper:
                 self._dispozitiv = "cpu"
                 self._model = None
                 self.incarca()
-                segmente_rezultat, info = self._ruleaza(sursa, limba_faster, termeni, progres, rapid, provizoriu)
+                segmente_rezultat, info = self._ruleaza(
+                    sursa, limba_faster, termeni, progres, rapid, provizoriu, context
+                )
             else:
                 raise EroareMotor(
                     "Transcrierea nu a putut fi făcută.",
@@ -631,6 +635,7 @@ class MotorWhisper:
         progres: Callable[[float], None] | None,
         rapid: bool = False,
         provizoriu: bool = False,
+        context: str = "",
     ):
         """Rulează faster-whisper, iterează segmentele și raportează progresul.
 
@@ -650,12 +655,18 @@ class MotorWhisper:
             durata_secunde = len(audio) / 16000.0
         estimat_total = max(1, int(durata_secunde / 3.5))
 
-        # faster-whisper returnează (iterator_de_segmente, info). Iterează
-        # iteratorul manual pentru progres, fără a avea nevoie de tqdm shim.
-        # La dictare (rapid): beam 1 și fără timpii de cuvinte — răspunsul
-        # primează; la fișiere rămâne varianta de calitate maximă (beam 5 +
-        # word_timestamps pentru subtitrări). La bucata provizorie (fereastra
-        # care încă crește) nici VAD-ul nu mai rulează, ca să nu taie finalul.
+        # Prompt românesc + coada textului dictat anterior (~160 caractere)
+        # pentru continuitate gramaticală și terminologică între bucăți.
+        prompt_initial = prompt_romana(termeni) if limba == "ro" else None
+        coada_ctx = " ".join((context or "").split())[-160:].strip()
+        if coada_ctx:
+            prompt_initial = f"{prompt_initial} {coada_ctx}".strip() if prompt_initial else coada_ctx
+
+        # Beam adaptiv: 1 pe preview provizoriu live, 3 pe bucata finală de
+        # dictare (reduce masiv ratările și halucinațiile față de beam 1),
+        # 5 la transcrierea completă de fișiere.
+        marime_beam = 1 if (rapid and provizoriu) else (3 if rapid else 5)
+
         segmente_generator, info = self._model.transcribe(
             audio,
             language=limba,
@@ -663,9 +674,11 @@ class MotorWhisper:
             vad_filter=not (rapid and provizoriu),
             condition_on_previous_text=False,
             word_timestamps=not rapid,  # cerința 33: text legat de sunet (fișiere)
-            beam_size=1 if rapid else 5,
+            beam_size=marime_beam,
+            no_speech_threshold=0.6,
+            compression_ratio_threshold=2.2,
             hotwords=termeni if termeni else None,  # cerinta 55: nume si termeni
-            initial_prompt=prompt_romana(termeni) if limba == "ro" else None,
+            initial_prompt=prompt_initial,
         )
 
         segmente = []

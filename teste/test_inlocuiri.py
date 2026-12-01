@@ -45,7 +45,7 @@ def test_diferentele_invata_doar_inlocuirile_de_un_cuvant():
 
 
 def test_importul_din_text_si_fisier(monkeypatch):
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         monkeypatch.setattr(cai, "director_instalare", lambda: Path(folder))
         puse, respinse = inlocuiri.importa(
             "dragostae -> dragoste\nacuma, acum\n# comentariu\nbun = rău\nFraza întreagă refuzată\n"

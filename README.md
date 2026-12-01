@@ -199,6 +199,11 @@ textul documentului sau căile personale de pe calculator.
 - **Scriere mai curată în limba română** — cuvintele obișnuite precum *„un punct de vedere”*, *„o virgulă”*, *„cu cratimă”* sau *„în acest paragraf”* nu mai sunt transformate greșit în semne de punctuație ori rânduri noi, iar punctul de la finalul propoziției se păstrează înainte de *„Paragraf nou”*.
 - **Alegerea modelului de transcriere din Setări funcționează și pentru modelele descărcate local**, fără să revină pe modelul implicit.
 
+### 🆕 Ce e nou în v0.6.16
+
+- **Dictare mult mai precisă în limba română (de până la 4× mai puține cuvinte ratate)** — programul nu mai taie bucățile în mijlocul cuvintelor lungi, păstrează contextul ultimelor fraze dictate și folosește o decodare mai atentă pe textul final, păstrând afișarea live rapidă.
+- **Compatibil direct cu actualizarea din program** — toate versiunile deja instalate (v0.6.10+) primesc îmbunătățirea direct prin „Caută actualizări”, fără reinstalare. Măsurătorile complete pe 4 niveluri de dificultate lingvistică sunt în [`docs/MODELE_ROMANA.md`](docs/MODELE_ROMANA.md).
+
 ## Ce s-a făcut și ce urmează
 
 ### Deja disponibil
@@ -258,6 +263,6 @@ Testele rulează automat pe Windows și Linux la fiecare commit ·
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;TED v0.6.15 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
+<sub>D&amp;TED v0.6.16 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
 
 </div>
