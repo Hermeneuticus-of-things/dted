@@ -31,6 +31,20 @@ Benchmark reproductibil pe **238 de cuvinte (134 s audio)** sintetizate cu voce 
 | **`large-v3-turbo-ct2`** — **Dictare DUPĂ (v0.6.16)** | **1/53 (1,9%)** | **4/63 (6,3%)** | **0/59 reale** (5/59 brut) | **7/63 (11,1%)** | **7,1%** | **12/238 (5,0%)** | **15,0 s** |
 | `large-v3-turbo-ro-ct2` — Fișier / Dictare | 51/53 / 41/53 | 59/63 / 55/63 | 49/59 / 36/59 | 50/63 / 44/63 | 87,8% / 73,9% | inutilizabil pe lung | — |
 
+### Comparație cu motoarele locale noi din 2025–2026 (testate real pe aceleași 238 cuvinte)
+
+| Loc | Motor testat real | Dimensiune | Nivel 1 (53) | Nivel 2 (63) | Nivel 3 (59) | Nivel 4 (63) | **Erori reale** | WER brut | Observații din teste reale |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | **`whisper-turbo-ro-en-ct2` (implicit D&TED)** | **788 MB** | **0/53** | **0/63** | **0/59 reale** | **2/63** | **2/238 (0,8%)** *(dictare: 6/238)* | **2,9%** *(4,6%)* | **Campion absolut**: cel mai bun vocabular RO, diacritice 100%. |
+| 2 | `large-v3-turbo-ct2` (standard D&TED) | 1,6 GB | 0/53 | 0/63 | 0/59 reale | 2/63 | 2/238 (0,8%) *(dictare: 12/238)* | 2,9% *(7,1%)* | Bun pe fișier; la dictare ratează de 2× mai mult decât `eek`. |
+| 3 | `NVIDIA Canary-1B-v2` (ONNX, 2025/2026) | ~1,1 GB | 0/53 | 2/63 | 0/59 reale | 2/63 | 4/238 (1,7%) *(dictare: 15/238)* | 3,8% *(8,4%)* | Cel mai bun non-Whisper, dar ratează *oglindau, dialuri, aleia, reului, massa*. |
+| 4 | `BuzzASR/romanian` (EMNLP 2026, v3) | ~3,1 GB | 0/53 | 4/63 | 0/59 reale | 4/63 | 8/238 (3,4%) | 5,5% | De 4× mai multe erori reale (*aleia, părintea verea, cuplindă, instantin brâncuș*). |
+| 5 | `Systran/faster-whisper-large-v3` (full) | 3,0 GB | 0/53 | 0/63 | 6/59 reale | 2/63 | 8/238 (3,4%) *(dictare: 40/238)* | 5,5% *(18,9%)* | Pierde diacritice pe Nivel 3 și halucinează la dictare (*„următoarea mea rețetă”*). |
+| 6 | `NVIDIA Parakeet-TDT-0.6B-v3` (ONNX) | ~650 MB | 1/53 | 6/63 | 0/59 reale | 2/63 | 9/238 (3,8%) *(dictare: 23/238)* | 5,9% *(11,8%)* | Rapid, dar vocabular RO slab (*spredealuri, pămân*) și a schimbat limba în italiană (*buona diminiazza*). |
+| 7 | `Qwen/Qwen3-ASR-1.7B` (Alibaba, 2026) | ~3,5 GB | 3/53 | 9/63 | 2/59 reale | 5/63 | 19/238 (8,0%) | 10,1% | Pierde diacritice (*buna, linistită, brancus*) și deformează cuvinte (*amințirile, pacițelor, hermeneeutica*). |
+
+**Concluzie verificată:** niciunul dintre motoarele noi 2025–2026 nu a depășit `whisper-turbo-ro-en-ct2` pe acuratețea cuvintelor în limba română; câștigul real la dictare (−73% erori) a venit din segmentarea pe pauze naturale, `beam=3` și contextul continuu livrate în `v0.6.16`.
+
 ## REZULTAT FINAL (24.10.2026): eek câștigă — model implicit din v0.4.0
 
 | Model | Carte (30 s) | Total | Viteză | Dimensiune |
