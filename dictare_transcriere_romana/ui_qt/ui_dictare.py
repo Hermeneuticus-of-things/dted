@@ -48,9 +48,12 @@ from .comun import (
 from .ui_editor import Editor
 from .ui_internet import avertizeaza
 
-#: Cât de des se transcriere când vorbirea este continuă (secunde).
-SECUNDE_BUCATA = 2.0
-#: Minimul pentru a declanșa transcrierea la o pauză scurtă de vorbire (secunde).
+#: Plafonul maxim al unei bucăți finale de dictare la vorbire non-stop (secunde).
+#: Până la acest plafon se caută pauze naturale, ca să nu se taie cuvintele la mijloc.
+SECUNDE_BUCATA = 7.5
+#: De la câte secunde acceptăm și o micro-pauză scurtă între cuvinte (120 ms).
+SECUNDE_TINTA_PAUZA = 4.5
+#: Minimul pentru a declanșa transcrierea la o pauză clară de vorbire (secunde).
 SECUNDE_MINIME_PAUZA = 0.8
 #: Pragul de pauză în sunet (RMS pe ultimele ~200 ms).
 PRAG_RMS_LINISTE = 0.018
@@ -59,7 +62,7 @@ SECUNDE_MINIME_LA_OPRIRE = 0.35
 #: Din câte secunde de vorbire se cere afișarea provizorie live (cuvânt cu cuvânt).
 SECUNDE_PROVIZORIU = 1.0
 #: Intervalul minim între două transcrieri provizorii (secunde).
-INTERVAL_PROVIZORIU = 0.9
+INTERVAL_PROVIZORIU = 0.85
 #: Pragul de nivel microfon, pentru animație.
 NIVEL_MAX = 1.0
 
@@ -736,6 +739,16 @@ class PaginaDictare(QWidget):
                         if rms_coada < PRAG_RMS_LINISTE or (rms_peak > 0.03 and rms_coada < 0.22 * rms_peak):
                             pauza_detectata = True
                             break
+                        # După SECUNDE_TINTA_PAUZA acceptăm și o micro-pauză scurtă (120 ms)
+                        # între cuvinte, ca să nu tăiem forțat în mijlocul unui cuvânt.
+                        if sec_curent >= SECUNDE_TINTA_PAUZA and len(fereastra) >= int(0.12 * 16_000):
+                            coada_scurta = fereastra[-int(0.12 * 16_000):]
+                            rms_scurta = float(np.sqrt(np.mean(coada_scurta ** 2)))
+                            if rms_scurta < PRAG_RMS_LINISTE * 1.4 or (
+                                rms_peak > 0.025 and rms_scurta < 0.30 * rms_peak
+                            ):
+                                pauza_detectata = True
+                                break
                     except Exception:
                         pass
                 if sec_curent >= SECUNDE_BUCATA:
@@ -853,6 +866,7 @@ class PaginaDictare(QWidget):
                     faza=None,
                     rapid=True,
                     provizoriu=(fel == "provizoriu"),
+                    context=(self._text_dictare[-160:] if self._text_dictare else ""),
                 )
             except motor.Anulat:
                 continue

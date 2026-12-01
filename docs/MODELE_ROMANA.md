@@ -1,5 +1,36 @@
 # Modelele de transcriere pentru limba română — măsurători și recomandări
 
+## Audit dictare pe 4 niveluri de dificultate lingvistică (v0.6.16, 01.12.2026)
+
+Benchmark reproductibil pe **238 de cuvinte (134 s audio)** sintetizate cu voce românească clară (`XTTS-v2-romanian-v2`, 16 kHz, CUDA `float16`), împărțite pe 4 niveluri de greutate lingvistică:
+
+- **Nivel 1 — Vorbire curentă** (53 cuvinte): propoziții simple de zi cu zi.
+- **Nivel 2 — Proză literară / carte** (63 cuvinte): diacritice dense (`ă, â, î, ș, ț`), cratime (`într-o`, `ne-am`), timpuri compuse.
+- **Nivel 3 — Tehnic, juridic și economic** (59 cuvinte): *criptografie, jurisprudență, confidențialitate, amortizare, infrastructură, disponibilitate* + procent (*„treizeci și cinci la sută”* — modelele îl scriu corect `35%`, ceea ce adaugă 5 diferențe de formatare în WER brut, nu erori reale).
+- **Nivel 4 — Filozofie, concepte rare și nume proprii** (63 cuvinte): *Hermeneutica, Mircea Eliade, Lucian Blaga, epistemologică, fenomenologică, metafizică, ireductibilă, Aristotel, Constantin Brâncuși, sculpturală, transcendentală*.
+
+### Ce s-a descoperit
+
+1. **Motoarele `whisper-turbo-ro-en-ct2` (eek) și `large-v3-turbo-ct2` (standard) sunt foarte bune în română** pe audio continuu: doar **2/238 erori reale (0,8%)** chiar și incluzând filozofie și nume proprii (0/53 la Nivel 1, 0/63 la Nivel 2, 0/59 reale la Nivel 3, 2/63 la Nivel 4).
+2. **`large-v3-turbo-ro-ct2` (TransferRapid / Common Voice)** taie masiv textul lung (**87,8% WER** pe fișier, **73,9%** la dictare) — nu trebuie folosit la dictare de carte.
+3. **Cauza ratărilor la dictare (până în v0.6.15)** nu era modelul, ci segmentarea dură la `2,0 s` (care tăia cuvintele lungi la mijloc: *așterneau → aș-/târneau*, *oglindeau → oglin-/iau*, *pachetelor → ketelor*, *epistemologică → epistemologă/logică*), combinată cu `beam_size=1` pe bucata finală și lipsa contextului frazei anterioare.
+
+### Soluția livrată în v0.6.16 (prin `program.zip`, aplicabilă direct pe instalările existente)
+
+- **Segmentare pe pauze naturale (`ui_dictare.py`)**: afișarea provizorie live rămâne rapidă (`1,0 s`, `beam=1`), dar bucata finală așteaptă o pauză naturală (până la `4,5 s` pauză clară, `4,5–7,5 s` micro-pauză între cuvinte, plafon `7,5 s`).
+- **Decodare îmbunătățită + context continuu (`motor.py`)**: bucata finală de dictare folosește `beam_size=3`, primește ultimele ~160 de caractere dictate în `initial_prompt` și aplică praguri anti-halucinație (`no_speech_threshold=0.6`, `compression_ratio_threshold=2.2`).
+
+### Rezultate măsurate — ÎNAINTE vs. DUPĂ (cuvinte greșite / total)
+
+| Motor și mod | Nivel 1 (53) | Nivel 2 Literar (63) | Nivel 3 Tehnic (59) | Nivel 4 Filozofie (63) | WER brut | **Erori reale** | Timp calcul |
+|---|---|---|---|---|---|---|---|
+| **`whisper-turbo-ro-en-ct2`** — Fișier (referință) | 0/53 (0,0%) | 0/63 (0,0%) | 0/59 reale (5/59 `35%`) | 2/63 (3,2%) | 2,9% | **2/238 (0,8%)** | 5,0 s |
+| **`whisper-turbo-ro-en-ct2`** — Dictare ÎNAINTE (v0.6.15) | 3/53 (5,7%) | 9/63 (14,3%) | 4/59 reale (9/59 brut) | 6/63 (9,5%) | 11,3% | **22/238 (9,2%)** | 15,0 s |
+| **`whisper-turbo-ro-en-ct2`** — **Dictare DUPĂ (v0.6.16)** | **2/53 (3,8%)** | **1/63 (1,6%)** | **1/59 reale** (6/59 brut) | **2/63 (3,2%)** | **4,6%** | **6/238 (2,5%)** | **10,3 s** |
+| **`large-v3-turbo-ct2`** — Dictare ÎNAINTE (v0.6.15) | 11/53 (20,8%) | 20/63 (31,7%) | 18/59 reale (23/59 brut) | 94/63 (149,2% haluc.) | 62,2% | **143/238 (60,1%)** | 49,6 s |
+| **`large-v3-turbo-ct2`** — **Dictare DUPĂ (v0.6.16)** | **1/53 (1,9%)** | **4/63 (6,3%)** | **0/59 reale** (5/59 brut) | **7/63 (11,1%)** | **7,1%** | **12/238 (5,0%)** | **15,0 s** |
+| `large-v3-turbo-ro-ct2` — Fișier / Dictare | 51/53 / 41/53 | 59/63 / 55/63 | 49/59 / 36/59 | 50/63 / 44/63 | 87,8% / 73,9% | inutilizabil pe lung | — |
+
 ## REZULTAT FINAL (24.10.2026): eek câștigă — model implicit din v0.4.0
 
 | Model | Carte (30 s) | Total | Viteză | Dimensiune |

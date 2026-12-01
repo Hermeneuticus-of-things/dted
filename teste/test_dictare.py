@@ -182,9 +182,9 @@ def test_calea_rapida_de_dictare_fara_timpi_si_beam_unu():
     m._ruleaza(audio, "ro", "", None, rapid=True, provizoriu=True)
     m._ruleaza(audio, "ro", "", None, rapid=False, provizoriu=False)
 
-    assert apeluri[0]["beam_size"] == 1 and apeluri[0]["word_timestamps"] is False
+    assert apeluri[0]["beam_size"] == 3 and apeluri[0]["word_timestamps"] is False
     assert apeluri[0]["vad_filter"] is True  # bucata finală păstrează filtrul de liniște
-    assert apeluri[1]["vad_filter"] is False  # fereastra provizorie: fără VAD, ca să nu taie
+    assert apeluri[1]["beam_size"] == 1 and apeluri[1]["vad_filter"] is False  # fereastra provizorie: rapidă, fără VAD
     assert apeluri[2]["beam_size"] == 5 and apeluri[2]["word_timestamps"] is True
 
 
@@ -385,3 +385,40 @@ def test_comenzi_vocale_nu_strica_substantive_romanesti():
         text_ro.proceseaza_comenzi_vocale("Cuvânt scris cu cratimă și un procent mic.")
         == "Cuvânt scris cu cratimă și un procent mic."
     )
+
+
+def test_motor_beam_adaptiv_si_context_anterior():
+    """Provizoriu -> beam 1; dictare finală -> beam 3 + context în prompt; fișier -> beam 5."""
+    from types import SimpleNamespace
+    import numpy as np
+    from dictare_transcriere_romana.motor import MotorWhisper
+
+    apeluri = []
+
+    class FakeModel:
+        def transcribe(self, audio, **kwargs):
+            apeluri.append(kwargs)
+            return iter([]), SimpleNamespace(language="ro")
+
+    m = MotorWhisper(dispozitiv="cpu")
+    m._model = FakeModel()
+    m._dispozitiv = "cpu"
+    m.incarca = lambda: None
+    sunet = np.zeros(16000, dtype=np.float32)
+
+    m.transcrie(sunet, limba="ro", rapid=True, provizoriu=True, context="fraza anterioară")
+    m.transcrie(sunet, limba="ro", rapid=True, provizoriu=False, context="fraza anterioară")
+    m.transcrie(sunet, limba="ro", rapid=False, provizoriu=False)
+
+    assert apeluri[0]["beam_size"] == 1
+    assert apeluri[0]["vad_filter"] is False
+    assert "fraza anterioară" in apeluri[0]["initial_prompt"]
+
+    assert apeluri[1]["beam_size"] == 3
+    assert apeluri[1]["vad_filter"] is True
+    assert apeluri[1]["no_speech_threshold"] == 0.6
+    assert apeluri[1]["compression_ratio_threshold"] == 2.2
+    assert "fraza anterioară" in apeluri[1]["initial_prompt"]
+
+    assert apeluri[2]["beam_size"] == 5
+    assert apeluri[2]["word_timestamps"] is True
