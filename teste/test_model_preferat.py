@@ -13,7 +13,7 @@ from dictare_transcriere_romana import cai, config, constante
 
 
 def _aseaza(radacina: Path, nume: str) -> None:
-    folder = radacina / "model" / nume
+    folder = radacina / nume
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "model.bin").write_bytes(b"x")
     (folder / "tokenizer.json").write_bytes(b"{}")
@@ -46,6 +46,16 @@ def test_preferinta_explicita_este_respectata(monkeypatch):
         _aseaza(radacina, "large-v3-turbo-ro-ct2")
         monkeypatch.setattr(cai, "director_model", lambda: radacina)
         assert cai.fisier_model("large-v3-turbo-ro-ct2").name == "large-v3-turbo-ro-ct2"
+
+
+def test_gaseste_model_in_director_instalare_fara_dublare_model(monkeypatch):
+    """director_model() e deja <instalare>/model; fisier_model() nu trebuie să caute în model/model."""
+    with tempfile.TemporaryDirectory() as folder:
+        inst = Path(folder)
+        _aseaza(inst / "model", "whisper-turbo-ro-en-ct2")
+        monkeypatch.setattr(cai, "director_instalare", lambda: inst)
+        gasit = cai.fisier_model("whisper-turbo-ro-en-ct2")
+        assert gasit == inst / "model" / "whisper-turbo-ro-en-ct2"
 
 
 def test_config_si_constante():
