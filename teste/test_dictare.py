@@ -363,3 +363,25 @@ def test_dictarea_aplica_comenzile_vocale_si_recuperarea_corespunde():
     assert primite[0] == "am ajuns. „bravo"
     assert primite[1].startswith("\n\n")  # pauza lungă a decis structura
     assert "am ajuns. „bravo" in d._text_dictare
+
+
+def test_comenzi_vocale_nu_strica_substantive_romanesti():
+    """Substantivele românești obișnuite (un punct, o virgulă, cu cratimă) rămân intacte."""
+    from dictare_transcriere_romana import text_ro
+
+    assert (
+        text_ro.proceseaza_comenzi_vocale("Acesta este un punct de vedere important.")
+        == "Acesta este un punct de vedere important."
+    )
+    assert (
+        text_ro.proceseaza_comenzi_vocale("Din punct de vedere tehnic, totul e clar.")
+        == "Din punct de vedere tehnic, totul e clar."
+    )
+    assert (
+        text_ro.proceseaza_comenzi_vocale("A pus o virgulă în locul greșit.")
+        == "A pus o virgulă în locul greșit."
+    )
+    assert (
+        text_ro.proceseaza_comenzi_vocale("Cuvânt scris cu cratimă și un procent mic.")
+        == "Cuvânt scris cu cratimă și un procent mic."
+    )

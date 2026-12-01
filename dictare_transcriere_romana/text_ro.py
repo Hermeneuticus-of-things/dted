@@ -236,27 +236,91 @@ COMENZI_Vocale = {
 }
 
 
+#: Determinanți și prepoziții românești care arată că un cuvânt monolexical
+#: („punct”, „virgulă”, „cratimă”, „procent”) este folosit ca substantiv în
+#: propoziție, nu ca o comandă vocală de punctuație.
+_PRE_SUBSTANTIV_MASC = frozenset({
+    "un", "acest", "acel", "vreun", "niciun", "orice", "fiecare",
+    "primul", "ultimul", "alt", "din", "la", "pe", "în", "in",
+    "fără", "fara", "cu", "ca", "într-un", "intr-un", "dintr-un",
+})
+_PRE_SUBSTANTIV_FEM = frozenset({
+    "o", "această", "aceasta", "acea", "vreo", "nicio", "orice", "fiecare",
+    "prima", "ultima", "altă", "alta", "cu", "fără", "fara", "într-o",
+    "intr-o", "dintr-o", "ca", "din", "la", "pe", "în", "in",
+})
+_POST_PUNCT = frozenset({
+    "de", "fix", "comun", "critic", "forte", "slab", "central",
+    "final", "zero", "cardinal", "mort", "culminant", "cheie",
+})
+_POST_VIRGULA = frozenset({
+    "mobilă", "mobila", "fixă", "fixa", "finală", "finala", "necesară",
+})
+
+_CONEXTE_PROTECTIE: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "punct": (_PRE_SUBSTANTIV_MASC, _POST_PUNCT),
+    "virgulă": (_PRE_SUBSTANTIV_FEM, _POST_VIRGULA),
+    "virgula": (_PRE_SUBSTANTIV_FEM, _POST_VIRGULA),
+    "cratimă": (_PRE_SUBSTANTIV_FEM, frozenset()),
+    "procent": (_PRE_SUBSTANTIV_MASC, frozenset()),
+}
+_CUVANT_STANGA = re.compile(r"([\wăâîșțĂÂÎȘȚ-]+)\s+$")
+_CUVANT_DREAPTA = re.compile(r"^\s+([\wăâîșțĂÂÎȘȚ-]+)")
+
+
+def _e_substantiv_in_context(text: str, start: int, end: int, comanda: str) -> bool:
+    reguli = _CONEXTE_PROTECTIE.get(comanda)
+    if not reguli:
+        return False
+    pre_set, post_set = reguli
+    if pre_set:
+        m_st = _CUVANT_STANGA.search(text[:start])
+        if m_st and m_st.group(1).lower() in pre_set:
+            return True
+    if post_set:
+        m_dr = _CUVANT_DREAPTA.search(text[end:])
+        if m_dr and m_dr.group(1).lower() in post_set:
+            return True
+    return False
+
+
 def proceseaza_comenzi_vocale(text: str) -> str:
     """Recunoaste comenzi vocale (rând nou, paragraf nou, punct, virgula etc.)
     si le converteste in formatare (cerinta 57).
 
-    Comenzile rostite cu literă mică se convertesc oriunde; cele cu inițială
+    Comenzile rostite cu literă mică se convertesc oriunde, cu excepția
+    cazurilor în care cuvântul apare clar ca substantiv în limba română
+    (ex. „un punct de vedere”, „o virgulă”, „cu cratimă”); cele cu inițială
     mare („Punct de plecare” — conținut, nu comandă) se convertesc doar dacă
-    sunt la începutul bucății sau după sfârșit de propoziție, ca dictarea de
-    texte despre punctuație să nu se strice.
+    sunt la începutul bucății sau după sfârșit de propoziție.
     """
-    import re
     if not text:
         return text
     rezultat = text
     for comanda in sorted(COMENZI_Vocale, key=len, reverse=True):
         semn = COMENZI_Vocale[comanda]
-        # rostită cu literă mică: comandă oriunde în text
+        # rostită cu literă mică: comandă oriunde în text, dacă nu e substantiv clar
         pattern_mica = r"(?<![\wăâîșț])" + re.escape(comanda) + r"(?![\wăâîșț])"
-        rezultat = re.sub(pattern_mica, semn, rezultat)
+        rezultat = re.sub(
+            pattern_mica,
+            lambda m, _c=comanda, _s=semn: (
+                m.group(0)
+                if _e_substantiv_in_context(m.string, m.start(), m.end(), _c)
+                else _s
+            ),
+            rezultat,
+        )
         # rostită cu inițială mare: comandă doar la început de propoziție
         inceput = r"(^|[.!?…]\s+)" + re.escape(comanda.capitalize()) + r"(?![\wăâîșț])"
-        rezultat = re.sub(inceput, lambda m: m.group(1) + semn, rezultat)
+        rezultat = re.sub(
+            inceput,
+            lambda m, _c=comanda, _s=semn: (
+                m.group(0)
+                if _e_substantiv_in_context(m.string, m.start() + len(m.group(1)), m.end(), _c)
+                else m.group(1) + _s
+            ),
+            rezultat,
+        )
     # fără spațiu înaintea punctuației și imediat după paranteză/ghilimea deschisă
     rezultat = re.sub(r"\s+([.,;:!?%)”])", r"\1", rezultat)
     rezultat = re.sub(r"([„(])\s+", r"\1", rezultat)
@@ -289,25 +353,24 @@ RAND_SIMPLU = "\n"  # rând nou: doar trecerea pe rândul următor
 RAND_TRIPLU = re.compile(r"\n{3,}")  # max un rând gol între paragrafe
 
 _COMANDA_PARAGRAF_NOU = re.compile(
-    r"(?:^|[.!?]\s+|\s)paragraf(?:\s+nou)?(?:[\s,;.]+|$)",
+    r"(^|[.!?…])?\s*\bparagraf[\s,;.]+nou\b(?:[\s,;.]+|$)",
     re.IGNORECASE,
 )
 _COMANDA_RAND_NOU = re.compile(
-    r"(?:^|[.!?]\s+|\s)rând[\s,;.]+nou[\s,;.]*(?=[A-ZĂÂÎȘȚ0-9])",
+    r"(^|[.!?…])?\s*\brând[\s,;.]+nou\b[\s,;.]*(?=[A-ZĂÂÎȘȚa-zăâîșț0-9])",
     re.IGNORECASE,
 )
 
 
 def marcaje_paragraf(text: str) -> str:
-    """Comenzile vocale de aliniere: „paragraf”/„paragraf nou” → rând gol.
+    """Comenzile vocale de aliniere: „paragraf nou” → rând gol, „rând nou” → rând simplu.
 
     Dictarea de carte cere paragrafe: utilizatorul spune „...frază. Paragraf
-    nou. Apoi...” și programul pune rândul gol acolo, deci textul iese
-    aliniat pe paragrafe, nu un bloc continuu. „Rând nou” face doar trecerea
-    pe rândul următor (fără rând gol).
+    nou. Apoi...” și programul păstrează punctuația propoziției și pune rândul
+    gol acolo, fără a atinge cuvântul obișnuit „paragraf” folosit în propoziție.
     """
     if not text:
         return text
-    text = _COMANDA_PARAGRAF_NOU.sub(RAND_GOL, text)
-    text = _COMANDA_RAND_NOU.sub(RAND_SIMPLU, text)
+    text = _COMANDA_PARAGRAF_NOU.sub(lambda m: (m.group(1) or "") + RAND_GOL, text)
+    text = _COMANDA_RAND_NOU.sub(lambda m: (m.group(1) or "") + RAND_SIMPLU, text)
     return re.sub(RAND_TRIPLU, RAND_GOL, text).strip()

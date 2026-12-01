@@ -192,7 +192,12 @@ textul documentului sau căile personale de pe calculator.
 
 ### 🆕 Ce e nou în v0.6.14
 
-- **Pornire mai sigură după instalare sau actualizare** — aplicația este gata de folosit, iar asistentul de instalare rămâne disponibil dacă ai nevoie de el.
+- **Textele și dictările tale, criptate din oficiu** — pe Windows, textele transcrise, dictările audio și copiile de siguranță sunt criptate pe disc; documentele exportate (DOCX/ODT) rămân lizibile normal.
+
+### 🆕 Ce e nou în v0.6.15
+
+- **Scriere mai curată în limba română** — cuvintele obișnuite precum *„un punct de vedere”*, *„o virgulă”*, *„cu cratimă”* sau *„în acest paragraf”* nu mai sunt transformate greșit în semne de punctuație ori rânduri noi, iar punctul de la finalul propoziției se păstrează înainte de *„Paragraf nou”*.
+- **Alegerea modelului de transcriere din Setări funcționează și pentru modelele descărcate local**, fără să revină pe modelul implicit.
 
 ## Ce s-a făcut și ce urmează
 
@@ -253,6 +258,6 @@ Testele rulează automat pe Windows și Linux la fiecare commit ·
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;TED v0.6.14 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
+<sub>D&amp;TED v0.6.15 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
 
 </div>

@@ -268,11 +268,11 @@ def fisier_model(preferat: str | None = None) -> Path:
     radacini = []
     ambalat = getattr(sys, "_MEIPASS", None)
     if ambalat:
-        radacini.append(Path(ambalat))
+        radacini.append(Path(ambalat) / "model")
     radacini.append(director_model())
     for nume in candidate:
         for radacina in radacini:
-            cale = radacina / "model" / nume
+            cale = radacina / nume
             if (cale / "model.bin").is_file() and (cale / "tokenizer.json").is_file():
                 return cale
     return director_model() / WHISPER_NUME

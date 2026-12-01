@@ -15,19 +15,24 @@ from dictare_transcriere_romana import config, redare, text_ro
 
 def test_paragraf_nou_face_rând_gol():
     text = text_ro.marcaje_paragraf("Sfârșit de frază. Paragraf nou. Apoi continuă.")
-    assert text == "Sfârșit de frază\n\nApoi continuă."
+    assert text == "Sfârșit de frază.\n\nApoi continuă."
+    assert text_ro.marcaje_paragraf("Exclamație! Paragraf nou. Apoi.") == "Exclamație!\n\nApoi."
 
 
 def test_rând_nou_face_trecerea_pe_rând():
     text = text_ro.marcaje_paragraf("prima linie. Rând nou a doua linie.")
-    assert text == "prima linie\na doua linie."
+    assert text == "prima linie.\na doua linie."
 
 
 def test_fara_comenzi_textul_rămâne_intact():
     assert text_ro.marcaje_paragraf("fără comenzi, normal.") == "fără comenzi, normal."
     assert text_ro.marcaje_paragraf("") == ""
-    # cuvintele care conțin „paragraf” nu se ating
+    # cuvântul „paragraf” folosit normal în propoziție nu se atinge
     assert "paragrafului" in text_ro.marcaje_paragraf("la sfârșitul paragrafului.")
+    assert (
+        text_ro.marcaje_paragraf("În acest paragraf explicăm ideea principală.")
+        == "În acest paragraf explicăm ideea principală."
+    )
 
 
 def test_viteza_de_redare_se_aplică():
