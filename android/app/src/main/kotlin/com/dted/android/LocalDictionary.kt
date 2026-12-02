@@ -100,6 +100,64 @@ object LocalDictionary {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
+    /** Elimină definitiv un cuvânt învățat greșit din memoria locală. */
+    fun forgetWord(context: Context, word: String): Boolean {
+        val clean = word.trim()
+        if (clean.isEmpty()) return false
+        val existing = getLearnedWords(context).toMutableList()
+        val removed = existing.removeAll { it.equals(clean, ignoreCase = true) }
+        if (removed) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LEARNED, existing.joinToString("\n"))
+                .apply()
+        }
+        return removed
+    }
+
+    private val NEXT_WORD_RO = mapOf(
+        "bună" to listOf("ziua", "seara", "dimineața"),
+        "buna" to listOf("ziua", "seara", "dimineața"),
+        "mulțumesc" to listOf("frumos", "mult", "pentru"),
+        "te" to listOf("rog", "sun", "aștept"),
+        "vreau" to listOf("să", "un", "o"),
+        "nu" to listOf("știu", "pot", "cred"),
+        "ce" to listOf("faci", "mai", "este"),
+        "la" to listOf("revedere", "mulți", "timp"),
+        "cu" to listOf("plăcere", "drag", "bine"),
+        "în" to listOf("regulă", "ordine", "curs"),
+        "ne" to listOf("auzim", "vedem", "întâlnim"),
+    )
+
+    private val NEXT_WORD_FR = mapOf(
+        "bonjour" to listOf("merci", "comment", "tout"),
+        "merci" to listOf("beaucoup", "pour", "bien"),
+        "je" to listOf("suis", "veux", "peux"),
+        "à" to listOf("bientôt", "demain", "tout"),
+        "très" to listOf("bien", "bon", "vite"),
+    )
+
+    private val NEXT_WORD_EN = mapOf(
+        "thank" to listOf("you", "goodness", "all"),
+        "good" to listOf("morning", "evening", "luck"),
+        "how" to listOf("are", "much", "about"),
+        "see" to listOf("you", "soon", "tomorrow"),
+        "let" to listOf("me", "us", "it"),
+    )
+
+    /** Predicție locală pentru cuvântul următor (după spațiu). */
+    fun predictNextWord(previousWord: String, lang: KeyboardState.Language, limit: Int = 3): List<String> {
+        val key = previousWord.trim().lowercase()
+        if (key.isEmpty()) return emptyList()
+        val primary = when (lang) {
+            KeyboardState.Language.RO -> NEXT_WORD_RO
+            KeyboardState.Language.FR -> NEXT_WORD_FR
+            KeyboardState.Language.EN -> NEXT_WORD_EN
+        }
+        val hits = primary[key] ?: NEXT_WORD_RO[key] ?: NEXT_WORD_EN[key] ?: NEXT_WORD_FR[key]
+        return hits?.take(limit) ?: emptyList()
+    }
+
     fun stripDiacritics(s: String): String =
         Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
             .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")

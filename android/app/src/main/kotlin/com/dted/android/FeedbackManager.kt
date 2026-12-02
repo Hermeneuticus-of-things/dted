@@ -58,6 +58,7 @@ object FeedbackManager {
     private var keyPreviewPopup: PopupWindow? = null
 
     fun performHaptic(context: Context, view: View?, event: HapticEvent) {
+        if (DtedPrefs.isBatterySaverEnabled(context)) return
         val level = DtedPrefs.getHapticLevel(context)
         if (level == HapticLevel.OFF) return
 
@@ -110,6 +111,7 @@ object FeedbackManager {
     }
 
     fun onKeyPressVisual(context: Context, keyView: View, rootView: View?, label: String) {
+        if (DtedPrefs.isBatterySaverEnabled(context)) return
         val style = DtedPrefs.getVisualStyle(context)
         if (style == VisualStyle.NONE) return
         val accent = ContextCompat.getColor(context, R.color.dted_accent)

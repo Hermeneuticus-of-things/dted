@@ -104,7 +104,16 @@ class KeyboardState {
         "😊" to listOf("😊", "😂", "❤️", "👍", "🙏", "🔥", "🎉", "😍", "🤔", "😎", "😢", "👏", "🤝", "✨", "💯", "🙌"),
         "💼" to listOf("📌", "📝", "📎", "📅", "⏰", "✅", "❌", "⚠️", "💡", "📞", "📧", "🔒", "🔑", "🚀", "⭐", "🎯"),
         "🌍" to listOf("🇷🇴", "🇫🇷", "🇬🇧", "🇪🇺", "☀️", "🌧️", "☕", "🍕", "🚗", "✈️", "🏠", "📱", "💻", "🎵", "📚", "🏆"),
+        "Ω" to listOf("€", "£", "±", "×", "÷", "≠", "≈", "≤", "≥", "∞", "√", "∫", "∑", "π", "→", "←", "↔", "⇒", "„", "”", "«", "»", "—", "…"),
+        "☺" to listOf(":)", ";)", ":D", "<3", "^_^", ":-P", "¯\\_(ツ)_/¯", "•", "§", "©", "®", "™", "{", "}", "[", "]"),
     )
+
+    /** Punctuație rapidă adaptată limbii active la apăsare lungă pe '.' */
+    fun punctuationPopupVariants(): List<String> = when (language) {
+        Language.FR -> listOf("?", "!", ",", ":", ";", "«", "»", "'")
+        Language.EN -> listOf("?", "!", ",", ":", ";", "\"", "'", "-")
+        Language.RO -> listOf("?", "!", ",", ":", ";", "„", "”", "-")
+    }
 
     /**
      * Variantele disponibile la apăsare prelungită + glisare pe literă.

@@ -145,6 +145,77 @@ object DtedPrefs {
         prefs(context).edit().putBoolean("ime_high_contrast", enabled).apply()
     }
 
+    /** Majuscule automate la început de propoziție (dezactivabil). */
+    fun isAutoCapEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_auto_cap", true)
+
+    fun setAutoCapEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_auto_cap", enabled).apply()
+    }
+
+    /** Dublu-spațiu -> '. ' (dezactivabil). */
+    fun isDoubleSpacePeriodEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_double_space_period", true)
+
+    fun setDoubleSpacePeriodEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_double_space_period", enabled).apply()
+    }
+
+    /** Comportament glisare pe bara de spațiu: CURSOR / LANGUAGE / OFF. */
+    fun getSpaceSwipeMode(context: Context): String =
+        prefs(context).getString("ime_space_swipe_mode", "CURSOR") ?: "CURSOR"
+
+    fun setSpaceSwipeMode(context: Context, mode: String) {
+        prefs(context).edit().putString("ime_space_swipe_mode", mode).apply()
+    }
+
+    /** Mod Economisire Baterie (oprește animațiile și vibrațiile neesențiale). */
+    fun isBatterySaverEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_battery_saver", false)
+
+    fun setBatterySaverEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_battery_saver", enabled).apply()
+    }
+
+    /** Resetează doar personalizarea tastaturii (păstrează modelele locale descărcate!). */
+    fun resetPersonalization(context: Context) {
+        val activeModel = getActiveModelId(context)
+        prefs(context).edit()
+            .remove("theme_mode")
+            .remove("ime_compact_on_dictate")
+            .remove("ime_haptic")
+            .remove("ime_haptic_level")
+            .remove("ime_visual_feedback")
+            .remove("ime_visual_style")
+            .remove("ime_sound_enabled")
+            .remove("ime_sound_volume")
+            .remove("ime_long_press_ms")
+            .remove("ime_high_contrast")
+            .remove("ime_auto_cap")
+            .remove("ime_double_space_period")
+            .remove("ime_space_swipe_mode")
+            .remove("ime_battery_saver")
+            .remove("ime_number_row")
+            .remove("ime_diacritics_row")
+            .remove("ime_show_suggestions")
+            .remove("ime_show_toolbar")
+            .remove("ime_tb_emoji")
+            .remove("ime_tb_clipboard")
+            .remove("ime_tb_cursor")
+            .remove("ime_tb_numpad")
+            .remove("ime_tb_undo")
+            .remove("ime_glide")
+            .remove("ime_autocorrect")
+            .remove("ime_incognito")
+            .remove("ime_scale_pct")
+            .remove("ime_layout")
+            .remove("ime_view_mode")
+            .remove("ime_preset")
+            .apply()
+        if (activeModel != null) setActiveModelId(context, activeModel)
+        applyTheme(context)
+    }
+
     fun isNumberRowEnabled(context: Context): Boolean =
         prefs(context).getBoolean("ime_number_row", false)
 

@@ -303,6 +303,41 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.setAutoCorrectEnabled(this, checked)
         }
 
+        val chkAutoCap = findViewById<CheckBox>(R.id.chkAutoCap)
+        chkAutoCap.isChecked = DtedPrefs.isAutoCapEnabled(this)
+        chkAutoCap.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setAutoCapEnabled(this, checked)
+        }
+
+        val chkDoubleSpace = findViewById<CheckBox>(R.id.chkDoubleSpace)
+        chkDoubleSpace.isChecked = DtedPrefs.isDoubleSpacePeriodEnabled(this)
+        chkDoubleSpace.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setDoubleSpacePeriodEnabled(this, checked)
+        }
+
+        val chkBattery = findViewById<CheckBox>(R.id.chkBatterySaver)
+        chkBattery.isChecked = DtedPrefs.isBatterySaverEnabled(this)
+        chkBattery.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setBatterySaverEnabled(this, checked)
+        }
+
+        val btnSpaceSwipe = findViewById<Button>(R.id.btnCycleSpaceSwipe)
+        fun refreshSpaceSwipeBtn() {
+            val label = when (DtedPrefs.getSpaceSwipeMode(this)) {
+                "LANGUAGE" -> "Schimbă limba (RO/FR/EN)"
+                "OFF" -> "Dezactivat"
+                else -> "Control cursor"
+            }
+            btnSpaceSwipe.text = "Glisare pe Spațiu: $label"
+        }
+        refreshSpaceSwipeBtn()
+        btnSpaceSwipe.setOnClickListener {
+            val modes = listOf("CURSOR", "LANGUAGE", "OFF")
+            val next = modes[(modes.indexOf(DtedPrefs.getSpaceSwipeMode(this)) + 1) % modes.size]
+            DtedPrefs.setSpaceSwipeMode(this, next)
+            refreshSpaceSwipeBtn()
+        }
+
         val chkIncog = findViewById<CheckBox>(R.id.chkIncognito)
         chkIncog.isChecked = DtedPrefs.isIncognito(this)
         chkIncog.setOnCheckedChangeListener { _, checked ->
@@ -377,6 +412,13 @@ class SettingsActivity : AppCompatActivity() {
                 editScVal.setText("")
                 Toast.makeText(this, "Șablon salvat: $k → $v", Toast.LENGTH_SHORT).show()
             }
+        }
+
+        findViewById<Button>(R.id.btnResetPersonalization).setOnClickListener {
+            DtedPrefs.resetPersonalization(this)
+            syncErgonomicControls()
+            refreshThemeButtons()
+            Toast.makeText(this, "Personalizarea a fost resetată la valorile implicite.", Toast.LENGTH_LONG).show()
         }
 
         findViewById<Button>(R.id.btnClearPersonalData).setOnClickListener {

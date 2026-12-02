@@ -592,9 +592,43 @@
                 android:id="@+id/chkAutoCorrect"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Autocorectare locală RO / FR / EN (Undo cu Backspace)"
+                android:text="Autocorectare locală RO / FR / EN (anulare cu ↩ în sugestii)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkAutoCap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Majuscule automate la început de propoziție"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkDoubleSpace"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Dublu-spațiu introduce punct și spațiu (. )"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkBatterySaver"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mod economisire baterie (oprește animațiile și vibrațiile)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnCycleSpaceSwipe"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Glisare pe Spațiu: Control cursor"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
 
             <CheckBox
                 android:id="@+id/chkIncognito"
@@ -766,6 +800,16 @@
                     android:textColor="@color/dted_on_accent"
                     android:textSize="14sp" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/btnResetPersonalization"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Resetează personalizarea tastaturii (păstrează modelele locale)"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
 
             <Button
                 android:id="@+id/btnClearPersonalData"

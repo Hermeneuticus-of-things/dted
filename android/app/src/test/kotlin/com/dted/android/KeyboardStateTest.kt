@@ -132,4 +132,17 @@ class KeyboardStateTest {
             KeyboardState.detectFieldContext(InputType.TYPE_CLASS_TEXT),
         )
     }
+
+    @Test
+    fun punctuationPopupAndNextWordPredictionWorkPerLanguage() {
+        val state = KeyboardState()
+        assertTrue(state.punctuationPopupVariants().contains("„"))
+        state.cycleLanguage() // FR
+        assertTrue(state.punctuationPopupVariants().contains("«"))
+
+        val roNext = LocalDictionary.predictNextWord("bună", KeyboardState.Language.RO)
+        assertTrue(roNext.contains("ziua"))
+        val enNext = LocalDictionary.predictNextWord("thank", KeyboardState.Language.EN)
+        assertTrue(enNext.contains("you"))
+    }
 }
