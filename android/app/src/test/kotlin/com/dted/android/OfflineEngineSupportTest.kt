@@ -45,4 +45,18 @@ class OfflineEngineSupportTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun longAudioSplitsBelowWhisper30sLimit() {
+        val sr = AudioSignalGuard.SAMPLE_RATE
+        // 55 secunde de audio (cu o pauză clară la secunda 22)
+        val audio = FloatArray(55 * sr) { 0.1f }
+        for (i in (22 * sr) until (22 * sr + sr / 2)) {
+            audio[i] = 0f
+        }
+        val chunks = LocalWhisperEngine.splitIntoWhisperChunks(audio, sr)
+        assertTrue(chunks.size == 3)
+        assertTrue(chunks.all { it.size <= 25 * sr })
+        assertTrue(chunks.sumOf { it.size } == audio.size)
+    }
 }

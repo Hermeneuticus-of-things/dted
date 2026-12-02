@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/dted_bg"
@@ -72,6 +73,7 @@
             android:layout_height="8dp"
             android:layout_marginTop="4dp"
             android:max="100"
+            android:progressTint="@color/dted_accent"
             android:visibility="gone" />
 
         <HorizontalScrollView
@@ -125,10 +127,12 @@
             <Button
                 android:id="@+id/btnEnableIme"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:backgroundTint="@color/dted_accent"
+                android:maxLines="1"
                 android:text="@string/btn_enable_ime"
                 android:textColor="@color/dted_on_accent"
                 android:textSize="11sp" />
@@ -137,8 +141,10 @@
                 android:id="@+id/btnPickIme"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
                 android:layout_weight="1"
+                android:maxLines="1"
                 android:text="@string/btn_pick_ime"
                 android:textColor="@color/dted_text"
                 android:textSize="11sp" />
@@ -235,7 +241,7 @@
         android:layout_marginTop="6dp"
         android:backgroundTint="@color/dted_danger"
         android:text="@string/btn_dictate"
-        android:textColor="@color/dted_on_accent"
+        android:textColor="@color/dted_on_danger"
         android:textSize="16sp"
         android:textStyle="bold" />
 

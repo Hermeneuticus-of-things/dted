@@ -11,4 +11,5 @@
     <color name="dted_danger">#B3261E</color>
     <color name="dted_ok">#266D2A</color>
     <color name="dted_on_accent">#FFFFFF</color>
+    <color name="dted_on_danger">#FFFFFF</color>
 </resources>

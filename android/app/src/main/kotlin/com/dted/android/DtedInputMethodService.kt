@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -358,9 +359,13 @@ class DtedInputMethodService : InputMethodService() {
         if (listening) {
             btn.text = "■ Oprește"
             btn.setBackgroundResource(R.drawable.bg_key_danger)
+            btn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_danger))
         } else {
             btn.text = if (isPasswordField) "🔒 D&TED" else "● D&TED"
             btn.setBackgroundResource(if (isPasswordField) R.drawable.bg_key_action else R.drawable.bg_key_accent)
+            btn.setTextColor(
+                ContextCompat.getColor(this, if (isPasswordField) R.color.dted_text else R.color.dted_on_accent),
+            )
         }
     }
 
@@ -480,7 +485,10 @@ class DtedInputMethodService : InputMethodService() {
                 setBackgroundResource(if (isAction) R.drawable.bg_key_action else R.drawable.bg_key_normal)
                 setTextColor(ContextCompat.getColor(context, R.color.dted_text))
             }
-            setOnClickListener { onClick() }
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onClick()
+            }
         }
     }
 

@@ -93,18 +93,27 @@ class LocalWhisperEngine(
                     return@execute
                 }
                 val recognizer = SharedRecognizer.getOrLoad(context)
-                val stream = recognizer.createStream()
-                try {
-                    stream.acceptWaveform(normalized, AudioSignalGuard.SAMPLE_RATE)
-                    recognizer.decode(stream)
-                    val text = recognizer.getResult(stream).text.trim()
-                    if (text.isNotEmpty()) {
-                        mainHandler.post { onFinal(text) }
+                // Whisper ONNX decodifică max 30 s per apel: segmentăm automat în bucăți de ~25 s
+                // la punctul cel mai liniștit, astfel încât dictările lungi (1–3 min) nu pierd cuvinte.
+                val chunks = splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
+                val parts = mutableListOf<String>()
+                for (chunk in chunks) {
+                    if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
+                    val stream = recognizer.createStream()
+                    try {
+                        stream.acceptWaveform(chunk, AudioSignalGuard.SAMPLE_RATE)
+                        recognizer.decode(stream)
+                        val piece = recognizer.getResult(stream).text.trim()
+                        if (piece.isNotEmpty()) parts.add(piece)
+                    } finally {
+                        stream.release()
                     }
-                    postStatus("Pregătit (D&TED Whisper local, 100% offline)")
-                } finally {
-                    stream.release()
                 }
+                val text = parts.joinToString(" ").trim()
+                if (text.isNotEmpty()) {
+                    mainHandler.post { onFinal(text) }
+                }
+                postStatus("Pregătit (D&TED Whisper local, 100% offline)")
             } catch (e: Exception) {
                 postStatus("Eroare motor local: ${e.message ?: "necunoscută"}")
             }
@@ -152,8 +161,8 @@ class LocalWhisperEngine(
                 val read = recorder.read(chunk, 0, chunk.size)
                 if (read > 0) {
                     synchronized(pcmBuffer) {
-                        // Limită de siguranță 60 s pe bucată (~1.9 MB)
-                        if (pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 60) {
+                        // Limită de siguranță 180 s (3 minute, ~5.7 MB) — segmentat automat în bucăți de <=25 s
+                        if (pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 180) {
                             pcmBuffer.write(chunk, 0, read)
                         }
                     }
@@ -193,7 +202,8 @@ class LocalWhisperEngine(
                 return existing
             }
             existing?.release()
-            val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+            val cpus = Runtime.getRuntime().availableProcessors()
+            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
             val cfg = OfflineRecognizerConfig(
                 modelConfig = OfflineModelConfig(
                     whisper = OfflineWhisperModelConfig(
@@ -218,6 +228,53 @@ class LocalWhisperEngine(
             cached?.release()
             cached = null
             cachedId = null
+        }
+    }
+
+    companion object {
+        /**
+         * Împarte un semnal lung (> 25 s) în segmente de cel mult 25 s, căutând punctul cu cea
+         * mai mică energie (pauză între cuvinte) în fereastra [20 s, 25 s] ca să nu taie cuvinte.
+         */
+        fun splitIntoWhisperChunks(
+            samples: FloatArray,
+            sampleRate: Int = AudioSignalGuard.SAMPLE_RATE,
+            maxChunkSec: Int = 25,
+            minSearchSec: Int = 20,
+        ): List<FloatArray> {
+            val maxSamples = maxChunkSec * sampleRate
+            if (samples.size <= maxSamples) return listOf(samples)
+
+            val result = mutableListOf<FloatArray>()
+            val windowSize = (sampleRate / 10).coerceAtLeast(160) // 100 ms
+            var start = 0
+            while (start < samples.size) {
+                val remaining = samples.size - start
+                if (remaining <= maxSamples) {
+                    result.add(samples.copyOfRange(start, samples.size))
+                    break
+                }
+                val searchFrom = start + minSearchSec * sampleRate
+                val searchTo = (start + maxSamples).coerceAtMost(samples.size - windowSize)
+                var bestSplit = start + maxSamples
+                var bestEnergy = Float.MAX_VALUE
+                var pos = searchFrom
+                while (pos < searchTo) {
+                    var energy = 0f
+                    for (i in pos until (pos + windowSize)) {
+                        val v = samples[i]
+                        energy += v * v
+                    }
+                    if (energy < bestEnergy) {
+                        bestEnergy = energy
+                        bestSplit = pos + windowSize / 2
+                    }
+                    pos += windowSize
+                }
+                result.add(samples.copyOfRange(start, bestSplit))
+                start = bestSplit
+            }
+            return result
         }
     }
 }
