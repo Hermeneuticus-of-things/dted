@@ -15,6 +15,60 @@ object LocalDictionary {
     private const val PREFS = "dted_dictionary"
     private const val KEY_LEARNED = "learned_words"
 
+    @Volatile
+    private var roExtendedLoaded: Boolean = false
+    @Volatile
+    private var roExtendedSet: Set<String> = emptySet()
+    @Volatile
+    private var roByStripped: Map<String, List<String>> = emptyMap()
+    @Volatile
+    private var roByPrefix2: Map<String, List<String>> = emptyMap()
+
+    /** Încarcă asincron dicționarul complet LibreOffice ro_RO (172k cuvinte, O(1) lookup, 100% offline). */
+    fun preloadAsync(context: Context) {
+        if (roExtendedLoaded) return
+        val appCtx = context.applicationContext
+        Thread({
+            try {
+                loadFromAssets(appCtx)
+            } catch (_: Exception) {
+            }
+        }, "dted-dict-loader").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    @Synchronized
+    fun loadFromAssets(context: Context): Int {
+        if (roExtendedLoaded) return roExtendedSet.size
+        val set = HashSet<String>(180_000)
+        val strippedMap = HashMap<String, MutableList<String>>(160_000)
+        val prefixMap = HashMap<String, MutableList<String>>(1024)
+        context.assets.open("dict_ro.txt").bufferedReader().useLines { lines ->
+            for (raw in lines) {
+                val w = raw.trim()
+                if (w.length < 2) continue
+                val low = w.lowercase()
+                set.add(low)
+                val norm = stripDiacritics(low)
+                strippedMap.getOrPut(norm) { ArrayList(1) }.add(w)
+                if (norm.length >= 2) {
+                    val p2 = norm.substring(0, 2)
+                    val bucket = prefixMap.getOrPut(p2) { ArrayList(64) }
+                    if (bucket.size < 400) bucket.add(w)
+                }
+            }
+        }
+        roExtendedSet = set
+        roByStripped = strippedMap
+        roByPrefix2 = prefixMap
+        roExtendedLoaded = true
+        return set.size
+    }
+
+    fun extendedRomanianWordCount(): Int = roExtendedSet.size
+
     /** Clasificare explicită a unui cuvânt (un cuvânt necunoscut NU este considerat automat greșit!). */
     enum class WordClass {
         VALID,
@@ -209,7 +263,12 @@ object LocalDictionary {
         val normPrefix = stripDiacritics(clean)
         val custom = customTermsCsv.split(',', ';', '\n').map { it.trim() }.filter { it.length >= 2 }
         val base = baseWordsFor(lang)
-        val pool = (custom + learned + base).distinct()
+        val extraBucket = if (lang == KeyboardState.Language.RO && roExtendedLoaded && normPrefix.length >= 2) {
+            roByPrefix2[normPrefix.substring(0, 2)].orEmpty()
+        } else {
+            emptyList()
+        }
+        val pool = (custom + learned + base + extraBucket).distinct()
 
         // 1. Potrivire exactă de prefix (prioritar termeni personali & învățați, apoi dicționarul limbii active)
         val prefixMatches = pool.filter { stripDiacritics(it).startsWith(normPrefix) }
@@ -288,12 +347,20 @@ object LocalDictionary {
             return null
         }
         val base = baseWordsFor(lang)
-        // Cuvânt valid în dicționarul de bază -> păstrat intact
+        // Cuvânt valid în dicționarul de bază sau în dicționarul extins ro_RO (172k cuvinte) -> păstrat intact!
         if (base.any { it.equals(lower, ignoreCase = true) }) return null
+        if (lang == KeyboardState.Language.RO && roExtendedLoaded && lower in roExtendedSet) return null
 
         val norm = stripDiacritics(clean)
-        // 1. Diacritice lipsă UNAMBIGUE (exact 1 candidat în dicționarul de bază; dacă sunt >=2 ex. fata/fața, NU corectăm automat!)
-        val diacMatches = base.filter { stripDiacritics(it) == norm }
+        // 1. Diacritice lipsă UNAMBIGUE (exact 1 candidat în dicționar; dacă sunt >=2 ex. fata/fața, NU corectăm automat!)
+        val baseDiac = base.filter { stripDiacritics(it) == norm }
+        val diacMatches = if (baseDiac.isNotEmpty()) {
+            baseDiac
+        } else if (lang == KeyboardState.Language.RO && roExtendedLoaded) {
+            roByStripped[norm].orEmpty()
+        } else {
+            emptyList()
+        }
         if (diacMatches.size == 1 && !diacMatches.first().equals(lower, ignoreCase = true)) {
             return preserveCase(clean, listOf(diacMatches.first())).first()
         }

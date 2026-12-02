@@ -130,6 +130,7 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        LocalDictionary.preloadAsync(this)
         DtedPrefs.prefs(this).registerOnSharedPreferenceChangeListener(livePrefsListener)
         engine = LocalWhisperEngine(
             context = this,

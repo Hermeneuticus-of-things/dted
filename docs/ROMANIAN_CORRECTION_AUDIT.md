@@ -23,5 +23,9 @@
 | Restaurare diacritice univoce (`buna`, `multumesc`, `romaneste`, `aplicatie`) | 4 / 4 | **4 / 4 (PASS)** |
 | Sedile (`ş`/`ţ`) în dicționarul RO | 0 | **0 (PASS)** |
 
-## 4. Etapă următoare (dicționar extins Hunspell `ro_RO`)
-- Evaluare și integrare offline a dicționarului complet Hunspell `ro_RO` (LibreOffice, licență triplă `GPL/LGPL/MPL` — necesită verificare atribuire + compresie DAWG/FST pentru dimensiune APK redusă).
+## 4. Dicționar extins LibreOffice Hunspell `ro_RO` (integrat offline în `v0.6.39`)
+- **Volum lexical**: crescut de la `120` cuvinte → **`172.716` cuvinte românești curate** (`android/app/src/main/assets/dict_ro.txt`, normalizate NFC, 0 sedile, `1.95 MB` necomprimat / ~`550 KB` în APK).
+- **Performanță**: încărcare asincronă în fundal (`LocalDictionary.preloadAsync`) cu 3 indecși `O(1)` (`HashSet` validitate, map `stripDiacritics -> variante`, map `prefix2 -> sugestii`).
+- **Licență și atribuire**: documentată complet în `docs/LICENSES_DICTIONARIES.md` (triplă licență LibreOffice `GPL-2.0 / LGPL-2.1 / MPL-1.1`).
+- **Audit Glide Typing**: suită reproductibilă în `GlideTypingAuditTest.kt` pe corpus românesc diversificat (scurte, lungi, litere repetate `copiii`, diacritice, termeni filozofici `hermeneutică`/`epistemologie`/`transcendental`).
+
