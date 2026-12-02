@@ -10,6 +10,56 @@
     android:paddingEnd="4dp"
     android:paddingBottom="8dp">
 
+    <!-- Bara de stare / revizuire text dictat (DEASUPRA barei de taste, ca tastele să nu sară!) -->
+    <LinearLayout
+        android:id="@+id/reviewBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_editor_paper"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/txtReviewStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="start"
+            android:maxLines="2"
+            android:textColor="@color/dted_text"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/btnReviewInsert"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_key_accent"
+            android:gravity="center"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Inserează"
+            android:textColor="@color/dted_on_accent"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnReviewClear"
+            android:layout_width="28dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_key_action"
+            android:gravity="center"
+            android:text="✕"
+            android:textColor="@color/dted_muted"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <!-- Bara D&TED (dictare locală + unelte rapide) -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -91,57 +141,6 @@
             android:text="🌐"
             android:textColor="@color/dted_text"
             android:textSize="14sp" />
-    </LinearLayout>
-
-    <!-- Bara de stare / revizuire text dictat -->
-    <LinearLayout
-        android:id="@+id/reviewBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="2dp"
-        android:background="@drawable/bg_editor_paper"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="6dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/txtReviewStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="start"
-            android:maxLines="2"
-            android:textColor="@color/dted_text"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/btnReviewInsert"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_key_accent"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="Inserează"
-            android:textColor="@color/dted_on_accent"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/btnReviewClear"
-            android:layout_width="28dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="✕"
-            android:textColor="@color/dted_muted"
-            android:textSize="12sp"
-            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Rând dedicat diacritice românești -->

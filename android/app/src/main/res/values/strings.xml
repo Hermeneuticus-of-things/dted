@@ -12,7 +12,7 @@
     <string name="btn_bubble_on">Bulă</string>
     <string name="btn_bubble_off">Oprește bula</string>
     <string name="btn_enable_ime">1. Activează tastatura</string>
-    <string name="btn_pick_ime">2. Alege tastatura D&amp;TED</string>
+    <string name="btn_pick_ime">2. Alege tastatura</string>
     <string name="btn_dl_base">Descarcă Base (207 MB)</string>
     <string name="btn_dl_turbo">Descarcă Turbo (563 MB)</string>
     <string name="btn_import_usb">Importă model USB/local</string>

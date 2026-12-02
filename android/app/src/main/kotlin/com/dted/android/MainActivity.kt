@@ -24,6 +24,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
@@ -68,6 +70,19 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        val root = findViewById<View>(R.id.mainRoot)
+        val basePad = (12 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(
+                basePad + bars.left,
+                basePad + bars.top,
+                basePad + bars.right,
+                basePad + bars.bottom,
+            )
+            insets
+        }
 
         editor = findViewById(R.id.editorText)
         partialText = findViewById(R.id.partialText)
@@ -226,7 +241,10 @@ class MainActivity : AppCompatActivity() {
 
         ioExecutor.execute {
             try {
-                val targetDir = OfflineModelManager.modelDirectory(filesDir, OfflineModelManager.WHISPER_BASE)
+                val names = uris.mapNotNull { queryFileName(it) }
+                val isTurbo = names.any { it.contains("turbo", ignoreCase = true) }
+                val spec = if (isTurbo) OfflineModelManager.WHISPER_TURBO else OfflineModelManager.WHISPER_BASE
+                val targetDir = OfflineModelManager.modelDirectory(filesDir, spec)
                 targetDir.mkdirs()
                 for (uri in uris) {
                     val name = queryFileName(uri) ?: continue
