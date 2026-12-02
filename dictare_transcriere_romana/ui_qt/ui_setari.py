@@ -583,7 +583,7 @@ class FereastraSetari(QDialog):
         from .. import dictare_globala
 
         rand_tasta = QHBoxLayout()
-        rand_tasta.addWidget(eticheta(card, "Tasta hold-to-talk (în orice aplicație):", "baza"))
+        rand_tasta.addWidget(eticheta(card, "Tasta globală (în orice aplicație):", "baza"))
         self.combo_tasta_globala = QComboBox()
         self.combo_tasta_globala.addItems(list(dictare_globala.TASTE_GLOBALE.keys()))
         tasta_curenta = getattr(self.config, "tasta_dictare_globala", dictare_globala.TASTA_IMPLICITA)
@@ -591,6 +591,14 @@ class FereastraSetari(QDialog):
         if idx_t >= 0:
             self.combo_tasta_globala.setCurrentIndex(idx_t)
         rand_tasta.addWidget(self.combo_tasta_globala)
+        self.combo_mod_global = QComboBox()
+        self.combo_mod_global.addItem("Apasă o dată (Toggle)", "toggle")
+        self.combo_mod_global.addItem("Ține apăsat (Hold)", "hold")
+        mod_curent = getattr(self.config, "mod_dictare_globala", "toggle") or "toggle"
+        idx_m = self.combo_mod_global.findData(mod_curent)
+        if idx_m >= 0:
+            self.combo_mod_global.setCurrentIndex(idx_m)
+        rand_tasta.addWidget(self.combo_mod_global)
         rand_tasta.addStretch(1)
         card.layout().addLayout(rand_tasta)
 
@@ -1681,6 +1689,7 @@ class FereastraSetari(QDialog):
         try:
             self.config.dictare_orice_aplicatie = self.var_dictare_globala
             self.config.tasta_dictare_globala = self.combo_tasta_globala.currentText()
+            self.config.mod_dictare_globala = self.combo_mod_global.currentData() or "toggle"
             ctrl = getattr(self.aplicatie, "_dictare_globala", None)
             if ctrl is not None:
                 ctrl.aplica_config()
