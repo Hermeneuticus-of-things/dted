@@ -11,8 +11,8 @@ android {
         applicationId = "com.dted.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.6.32"
+        versionCode = 33
+        versionName = "0.6.33"
     }
 
     buildTypes {

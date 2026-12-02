@@ -2,7 +2,10 @@ package com.dted.android
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
+import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Preferințe centralizate D&Ted Android (temă, model local activ, layout, scalare vectorială,
@@ -34,6 +37,18 @@ object DtedPrefs {
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         }
         AppCompatDelegate.setDefaultNightMode(nightMode)
+    }
+
+    /** Asigură iconițe închise pe bara de stare în tema Luminos și albe în tema Întunecat. */
+    fun applySystemBarsAppearance(activity: AppCompatActivity) {
+        val isNight = when (getTheme(activity)) {
+            THEME_LIGHT -> false
+            THEME_DARK -> true
+            else -> (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+        controller.isAppearanceLightStatusBars = !isNight
+        controller.isAppearanceLightNavigationBars = !isNight
     }
 
     fun getActiveModelId(context: Context): String? =

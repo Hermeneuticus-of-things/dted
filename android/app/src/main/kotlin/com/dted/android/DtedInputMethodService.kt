@@ -266,9 +266,17 @@ class DtedInputMethodService : InputMethodService() {
             scheduleRebuildKeys()
         }
 
-        view.findViewById<TextView>(R.id.keyComma).setOnClickListener {
-            haptic(it)
-            commitChar(",")
+        view.findViewById<TextView>(R.id.keyComma).apply {
+            setOnClickListener {
+                haptic(it)
+                commitChar(",")
+            }
+            // Apăsare lungă pe ',' deschide Setări (util mai ales în profilul Simplă, fără bară superioară!)
+            setOnLongClickListener {
+                haptic(it)
+                openSettingsFromIme()
+                true
+            }
         }
         view.findViewById<TextView>(R.id.keyPeriod).setOnClickListener {
             haptic(it)
@@ -1080,7 +1088,12 @@ class DtedInputMethodService : InputMethodService() {
         val showNums = DtedPrefs.isNumberRowEnabled(this) && state.mode == KeyboardState.Mode.LETTERS
         numRow.visibility = if (showNums) View.VISIBLE else View.GONE
         if (showNums) {
-            for (d in state.numberRow()) {
+            val nums = state.numberRow()
+            val midNum = nums.size / 2
+            nums.forEachIndexed { idx, d ->
+                if (isSplit && idx == midNum) {
+                    numRow.addView(View(this), LinearLayout.LayoutParams(dp(36), LinearLayout.LayoutParams.MATCH_PARENT))
+                }
                 numRow.addView(makeKeyView(d, 1f, isAction = true, textSp = (14f * scale).coerceIn(11f, 18f)) { commitChar(d) })
             }
         }

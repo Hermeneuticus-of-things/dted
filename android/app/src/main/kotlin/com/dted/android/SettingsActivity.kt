@@ -67,17 +67,13 @@ class SettingsActivity : AppCompatActivity() {
         DtedPrefs.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        DtedPrefs.applySystemBarsAppearance(this)
 
-        val root = findViewById<View>(R.id.settingsRoot)
-        val basePad = (14 * resources.displayMetrics.density).toInt()
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        // Aplicăm insets pe ScrollView-ul exterior (clipToPadding=true) ca textul derulat să NU intre sub ceasul de sus!
+        val scroll = findViewById<View>(R.id.settingsScroll)
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(
-                basePad + bars.left,
-                basePad + bars.top,
-                basePad + bars.right,
-                basePad + bars.bottom,
-            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
@@ -152,6 +148,13 @@ class SettingsActivity : AppCompatActivity() {
         val seekScale = findViewById<SeekBar>(R.id.seekScale)
         val btnViewMode = findViewById<Button>(R.id.btnCycleViewMode)
 
+        fun updateToolbarSubControlsState(enabled: Boolean) {
+            for (cb in listOf(chkTbEmoji, chkTbClipboard, chkTbNumpad, chkTbCursor, chkTbUndo)) {
+                cb.isEnabled = enabled
+                cb.alpha = if (enabled) 1.0f else 0.42f
+            }
+        }
+
         var syncingControls = false
         fun syncErgonomicControls() {
             syncingControls = true
@@ -160,7 +163,9 @@ class SettingsActivity : AppCompatActivity() {
             chkNumbers.isChecked = DtedPrefs.isNumberRowEnabled(this)
             chkDiacritics.isChecked = DtedPrefs.isDiacriticsRowEnabled(this)
             chkSuggestions.isChecked = DtedPrefs.isSuggestionsBarEnabled(this)
-            chkToolbar.isChecked = DtedPrefs.isToolbarEnabled(this)
+            val tbOn = DtedPrefs.isToolbarEnabled(this)
+            chkToolbar.isChecked = tbOn
+            updateToolbarSubControlsState(tbOn)
             chkTbEmoji.isChecked = DtedPrefs.isToolbarEmojiEnabled(this)
             chkTbClipboard.isChecked = DtedPrefs.isToolbarClipboardEnabled(this)
             chkTbNumpad.isChecked = DtedPrefs.isToolbarNumpadEnabled(this)
@@ -202,6 +207,7 @@ class SettingsActivity : AppCompatActivity() {
             if (!syncingControls) {
                 DtedPrefs.setToolbarEnabled(this, checked)
                 DtedPrefs.setErgonomicPresetLabel(this, KeyboardState.ErgonomicPreset.CUSTOM)
+                updateToolbarSubControlsState(checked)
             }
         }
         chkTbEmoji.setOnCheckedChangeListener { _, checked ->
