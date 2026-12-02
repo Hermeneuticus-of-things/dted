@@ -109,7 +109,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Bara de 3 predicții / sugestii locale (apare automat când tastezi/glisezi) -->
+        <!-- Bara de 3 predicții / sugestii locale (înălțime FIXĂ 34dp — tastatura NU mai sare niciodată!) -->
         <LinearLayout
             android:id="@+id/suggestionsBar"
             android:layout_width="match_parent"
@@ -117,7 +117,7 @@
             android:layout_marginBottom="2dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:visibility="gone">
+            android:visibility="visible">
 
             <TextView
                 android:id="@+id/sug1"

@@ -72,7 +72,7 @@ object DtedPrefs {
     }
 
     fun isGlideEnabled(context: Context): Boolean =
-        prefs(context).getBoolean("ime_glide", true)
+        prefs(context).getBoolean("ime_glide", false)
 
     fun setGlideEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("ime_glide", enabled).apply()

@@ -72,7 +72,12 @@ class DtedInputMethodService : InputMethodService() {
     private var emojiCategoryIndex: Int = 0
     private var isPasswordField: Boolean = false
     private var lastCommittedPhrase: String = ""
-    private var lastAutoCorrection: Pair<String, String>? = null // original -> corrected (for Backspace Undo)
+    private var lastAutoCorrection: Pair<String, String>? = null
+
+    // Referințe in-place pentru actualizare rapidă de Shift FĂRĂ removeAllViews()!
+    private val letterKeyBindings = mutableListOf<Pair<TextView, String>>() // TextView -> base lowercase char
+    private val diacriticKeyBindings = mutableListOf<Pair<TextView, String>>()
+    private var shiftKeyView: TextView? = null
 
     // Glide Typing state
     private val glidePoints = mutableListOf<GlideTypingEngine.Point>()
@@ -576,7 +581,7 @@ class DtedInputMethodService : InputMethodService() {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
             updateAutoShift()
-            scheduleRebuildKeys()
+            updateKeyLabelsInPlace()
         } else {
             commitChar(" ")
         }
@@ -591,14 +596,26 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun updateSuggestions() {
         val bar = suggestionsBar ?: return
-        if (isPasswordField || DtedPrefs.isIncognito(this) || state.compactVoiceMode || activeAuxPanel != AuxPanelType.NONE) {
+        // Păstrăm suggestionsBar MEREU vizibilă (înălțime fixă 34dp) ca tastatura să NU sară!
+        if (state.compactVoiceMode || activeAuxPanel != AuxPanelType.NONE) {
             bar.visibility = View.GONE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        if (isPasswordField || DtedPrefs.isIncognito(this)) {
+            for (sv in sugViews) {
+                sv.text = ""
+                sv.visibility = View.INVISIBLE
+            }
             return
         }
         val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
         val word = extractCurrentWord(before)
         if (word.isEmpty()) {
-            bar.visibility = View.GONE
+            for (sv in sugViews) {
+                sv.text = ""
+                sv.visibility = View.INVISIBLE
+            }
             return
         }
         val suggestions = LocalDictionary.suggest(
@@ -608,11 +625,6 @@ class DtedInputMethodService : InputMethodService() {
             customTermsCsv = DtedPrefs.getTerms(this),
             limit = 3,
         )
-        if (suggestions.isEmpty()) {
-            bar.visibility = View.GONE
-            return
-        }
-        bar.visibility = View.VISIBLE
         for (i in sugViews.indices) {
             val text = suggestions.getOrNull(i).orEmpty()
             sugViews[i].text = text
@@ -630,7 +642,7 @@ class DtedInputMethodService : InputMethodService() {
         ic.commitText("$word ", 1)
         if (!isPasswordField) LocalDictionary.learnWord(this, word)
         updateAutoShift()
-        scheduleRebuildKeys()
+        updateKeyLabelsInPlace()
         updateSuggestions()
     }
 
@@ -686,11 +698,40 @@ class DtedInputMethodService : InputMethodService() {
         Log.i("DtedIME", "commitDictatedText ok=$ok len=${toCommit.length}")
         lastCommittedPhrase = toCommit
         updateAutoShift()
-        scheduleRebuildKeys()
+        updateKeyLabelsInPlace()
     }
 
     private fun scheduleRebuildKeys() {
         rootView?.post { rebuildKeys() }
+    }
+
+    /** Actualizează literele și Shift IN-PLACE, FĂRĂ removeAllViews() (zero lag, zero drop de atingeri!). */
+    private fun updateKeyLabelsInPlace() {
+        if (state.mode != KeyboardState.Mode.LETTERS) return
+        val upper = state.isUppercase()
+        for ((tv, base) in letterKeyBindings) {
+            tv.text = if (upper) base.uppercase() else base
+        }
+        for ((tv, base) in diacriticKeyBindings) {
+            tv.text = if (upper && base != "„" && base != "”") base.uppercase() else base
+        }
+        shiftKeyView?.let { sv ->
+            sv.text = when (state.shift) {
+                KeyboardState.ShiftState.OFF -> "⇧"
+                KeyboardState.ShiftState.ONCE -> "⬆"
+                KeyboardState.ShiftState.CAPS_LOCK -> "⇪"
+            }
+            val highlighted = state.shift != KeyboardState.ShiftState.OFF
+            if (highlighted) {
+                sv.setBackgroundResource(R.drawable.bg_key_accent)
+                sv.setTextColor(ContextCompat.getColor(this, R.color.dted_on_accent))
+                sv.setTypeface(null, Typeface.BOLD)
+            } else {
+                sv.setBackgroundResource(R.drawable.bg_key_action)
+                sv.setTextColor(ContextCompat.getColor(this, R.color.dted_text))
+                sv.setTypeface(null, Typeface.NORMAL)
+            }
+        }
     }
 
     private fun commitChar(ch: String) {
@@ -702,27 +743,13 @@ class DtedInputMethodService : InputMethodService() {
         } else {
             state.consumeCharacterTyped()
         }
-        scheduleRebuildKeys()
+        updateKeyLabelsInPlace()
         updateSuggestions()
     }
 
     private fun deleteOneChar() {
         val ic = currentInputConnection ?: return
-        // Undo automat al ultimei autocorecții la primul Backspace!
-        val undoPair = lastAutoCorrection
-        if (undoPair != null) {
-            val (orig, corrected) = undoPair
-            val before = ic.getTextBeforeCursor(corrected.length, 0)?.toString().orEmpty()
-            if (before == corrected) {
-                ic.deleteSurroundingText(corrected.length, 0)
-                ic.commitText(orig, 1)
-                lastAutoCorrection = null
-                updateSuggestions()
-                return
-            }
-            lastAutoCorrection = null
-        }
-
+        lastAutoCorrection = null
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
             ic.commitText("", 1)
@@ -908,6 +935,9 @@ class DtedInputMethodService : InputMethodService() {
         r2.removeAllViews()
         r3.removeAllViews()
         keyCenterMap.clear()
+        letterKeyBindings.clear()
+        diacriticKeyBindings.clear()
+        shiftKeyView = null
 
         val scale = DtedPrefs.getScalePercent(this) / 100f
         val keySp = (17f * scale).coerceIn(13f, 22f)
@@ -927,7 +957,14 @@ class DtedInputMethodService : InputMethodService() {
         diacRow.visibility = if (showDiac) View.VISIBLE else View.GONE
         if (showDiac) {
             for (ch in state.diacriticsRow()) {
-                diacRow.addView(makeKeyView(ch, 1f, isAction = true, textSp = (15f * scale).coerceIn(12f, 19f)) { commitChar(ch) })
+                val base = ch.lowercase()
+                var tvRef: TextView? = null
+                val tv = makeKeyView(ch, 1f, isAction = true, textSp = (15f * scale).coerceIn(12f, 19f)) {
+                    commitChar(tvRef?.text?.toString() ?: ch)
+                }
+                tvRef = tv
+                diacriticKeyBindings.add(tv to base)
+                diacRow.addView(tv)
             }
         }
 
@@ -941,18 +978,18 @@ class DtedInputMethodService : InputMethodService() {
                 KeyboardState.ShiftState.ONCE -> "⬆"
                 KeyboardState.ShiftState.CAPS_LOCK -> "⇪"
             }
-            r3.addView(
-                makeKeyView(
-                    label = shiftLabel,
-                    weight = 1.45f,
-                    isAction = true,
-                    highlighted = state.shift != KeyboardState.ShiftState.OFF,
-                    textSp = keySp,
-                ) {
-                    state.onShiftTap()
-                    scheduleRebuildKeys()
-                },
-            )
+            val sv = makeKeyView(
+                label = shiftLabel,
+                weight = 1.45f,
+                isAction = true,
+                highlighted = state.shift != KeyboardState.ShiftState.OFF,
+                textSp = keySp,
+            ) {
+                state.onShiftTap()
+                updateKeyLabelsInPlace()
+            }
+            shiftKeyView = sv
+            r3.addView(sv)
         }
 
         addKeyRow(r3, rows[2], keySp, isSplit)
@@ -964,12 +1001,12 @@ class DtedInputMethodService : InputMethodService() {
                     haptic(v)
                     deleteOneChar()
                     mainHandler.removeCallbacks(backspaceRepeater)
-                    mainHandler.postDelayed(backspaceRepeater, 380L)
+                    mainHandler.postDelayed(backspaceRepeater, 350L)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     mainHandler.removeCallbacks(backspaceRepeater)
-                    scheduleRebuildKeys()
+                    updateKeyLabelsInPlace()
                     true
                 }
                 else -> false
@@ -995,12 +1032,16 @@ class DtedInputMethodService : InputMethodService() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun makeLetterKeyView(label: String, textSp: Float, longPressAlt: String?): TextView {
+        var tvRef: TextView? = null
         val tv = makeKeyView(label, 1f, isAction = false, textSp = textSp, longPressAlt = longPressAlt) {
-            commitChar(label)
+            commitChar(tvRef?.text?.toString() ?: label)
         }
+        tvRef = tv
         if (state.mode == KeyboardState.Mode.LETTERS && label.length == 1 && label[0].isLetter()) {
-            tv.tag = label[0].lowercaseChar()
-            // Suport fluid Glide Typing: tap scurt -> literă, glisare peste taste -> cuvânt!
+            val base = label.lowercase()
+            letterKeyBindings.add(tv to base)
+            tv.tag = base[0]
+            // Suport fluid Glide Typing: prag >= 48dp ca tap-urile rapide să NU fie deturnate niciodată!
             tv.setOnTouchListener { v, event ->
                 if (!DtedPrefs.isGlideEnabled(this) || isPasswordField) return@setOnTouchListener false
                 val frame = lettersFrame ?: return@setOnTouchListener false
@@ -1016,11 +1057,11 @@ class DtedInputMethodService : InputMethodService() {
                         glidePoints.clear()
                         glidePoints.add(GlideTypingEngine.Point(fx, fy))
                         isGliding = false
-                        false // permitem click/longClick normal dacă nu glisează
+                        false
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val first = glidePoints.firstOrNull()
-                        if (first != null && hypot((fx - first.x).toDouble(), (fy - first.y).toDouble()) > dp(22)) {
+                        if (first != null && hypot((fx - first.x).toDouble(), (fy - first.y).toDouble()) > dp(48)) {
                             isGliding = true
                         }
                         if (isGliding) {
