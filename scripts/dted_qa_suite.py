@@ -128,7 +128,18 @@ def main() -> int:
     adb("shell", "ime", "enable", "com.dted.android/.DtedInputMethodService")
     adb("shell", "ime", "set", "com.dted.android/.DtedInputMethodService")
 
+    # Pornim înregistrarea video reală a execuției E2E pe telefon (max 150s)
+    video_remote = "/sdcard/dted_qa_run.mp4"
+    video_local = EVIDENCE_DIR / "qa_execution.mp4"
+    adb("shell", "rm", "-f", video_remote, check=False)
+    rec_proc = subprocess.Popen(
+        [ADB, "shell", "screenrecord", "--time-limit", "150", "--size", "720x1584", video_remote],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
     # Pornim Keyboard Lab și măsurăm timpul de afișare a tastaturii (PERF-001)
+    adb("shell", "dumpsys", "gfxinfo", "com.dted.android", "reset", check=False)
     adb("shell", "am", "start", "-n", "com.dted.android/.KeyboardLabActivity")
     time.sleep(1.3)
     ui = dump_ui()
@@ -261,6 +272,61 @@ def main() -> int:
 
     run_test("DIC-001", "Autocorectare RO ('buna ' -> 'bună ')", "bună ", t_autocorrect_and_next_word)
 
+    # KEY-003: Shift + Caps Lock (majuscule ABC)
+    def t_caps_lock():
+        tap(*key_pos[" "], 0.12)
+        # Double-tap Shift -> CAPS_LOCK
+        tap(*key_pos["SHIFT"], 0.10)
+        tap(*key_pos["SHIFT"], 0.18)
+        for ch in "abc":
+            tap(*key_pos[ch], 0.10)
+        # Dezactivăm Caps Lock (1 tap Shift)
+        tap(*key_pos["SHIFT"], 0.12)
+        got = get_text_by_id(dump_ui(), "labSimpleText")
+        assert got.endswith("ABC"), f"Caps Lock eșuat! Primit: {got!r}"
+        return "ABC", ""
+
+    run_test("KEY-003", "Shift + Caps Lock (majuscule ABC)", "ABC", t_caps_lock)
+
+    # DIA-002: Diacritice românești MAJUSCULE (ĂÂÎȘȚ) + Unicode strict
+    def t_diacritics_upper():
+        tap(*key_pos[" "], 0.12)
+        tap(*key_pos["SHIFT"], 0.10)
+        tap(*key_pos["SHIFT"], 0.18)  # CAPS_LOCK
+        ax, ay = key_pos["a"]
+        ix, iy = key_pos["i"]
+        sx, sy = key_pos["s"]
+        tx, ty = key_pos["t"]
+        swipe(ax, ay, ax, ay, 460, 0.22)        # Ă (U+0102)
+        swipe(ax, ay, ax + 155, ay, 560, 0.22)  # Â (U+00C2)
+        swipe(ix, iy, ix, iy, 460, 0.22)        # Î (U+00CE)
+        swipe(sx, sy, sx, sy, 460, 0.22)        # Ș (U+0218)
+        swipe(tx, ty, tx, ty, 460, 0.22)        # Ț (U+021A)
+        tap(*key_pos["SHIFT"], 0.12)            # OFF
+        got = get_text_by_id(dump_ui(), "labSimpleText")
+        tail = got[-5:]
+        expected_uni = "\u0102\u00c2\u00ce\u0218\u021a"
+        assert tail == expected_uni, f"Majuscule Unicode greșite! Primit {tail!r} {[hex(ord(c)) for c in tail]}"
+        return f"{tail} ({' '.join(f'U+{ord(c):04X}' for c in tail)})", ""
+
+    run_test("DIA-002", "Diacritice RO MAJUSCULE (ĂÂÎȘȚ)", "U+0102 U+00C2 U+00CE U+0218 U+021A", t_diacritics_upper)
+
+    # GES-003: Glisare cursor pe bara de spațiu ("ab" -> cursor stânga 1 -> "x" -> "axb")
+    def t_spacebar_cursor():
+        tap(*key_pos[" "], 0.12)
+        tap(*key_pos["a"], 0.10)
+        tap(*key_pos["b"], 0.12)
+        spx, spy = key_pos[" "]
+        swipe(spx + 60, spy, spx - 10, spy, 220, 0.25)
+        tap(*key_pos["x"], 0.15)
+        # Mutăm cursorul înapoi la final
+        swipe(spx - 10, spy, spx + 90, spy, 220, 0.2)
+        got = get_text_by_id(dump_ui(), "labSimpleText")
+        assert "axb" in got.lower(), f"Cursor swipe pe Space eșuat! Primit: {got[-10:]!r}"
+        return got[-6:], ""
+
+    run_test("GES-003", "Control cursor prin glisare pe Spațiu", "axb", t_spacebar_cursor)
+
     # FLD-001: Câmp E-mail (@ apare pe tasta ',' și adresa NU este stricată de autocorect!)
     def t_email_field():
         focus_lab_field("labEmail")
@@ -311,14 +377,77 @@ def main() -> int:
 
     run_test("FLD-004", "Câmp Căutare (IME_ACTION_SEARCH)", "Acțiune editor: SEARCH", t_search_action)
 
-    # PERF-001: Timp afișare tastatură + memorie RAM (RSS)
+    # FLD-005: Câmp Multilinie + Enter ('\n')
+    def t_multiline():
+        focus_lab_field("labMultilineText")
+        tap(*key_pos["a"], 0.10)
+        tap(*key_pos["ENTER"], 0.15)
+        tap(*key_pos["b"], 0.15)
+        got = get_text_by_id(dump_ui(), "labMultilineText")
+        assert "\n" in got and "a" in got.lower() and "b" in got.lower(), f"Multilinie Enter eșuat: {got!r}"
+        return repr(got), ""
+
+    run_test("FLD-005", "Câmp Multilinie (Enter -> linie nouă)", "'A\\nB'", t_multiline)
+
+    # FLD-006: Câmp Mesaj (IME_ACTION_SEND trimis aplicației gazdă!)
+    def t_message_send():
+        focus_lab_field("labMessage")
+        tap(*key_pos["o"], 0.10)
+        tap(*key_pos["k"], 0.10)
+        tap(*key_pos["ENTER"], 0.4)
+        # Scrollăm în sus fără BACK (ca să nu închidem KeyboardLabActivity dacă IME s-a ascuns deja)
+        for _ in range(3):
+            ui = dump_ui()
+            if find_center(ui, "labActionLog"):
+                break
+            swipe(1040, 420, 1040, 1200, 250, 0.35)
+        log_txt = get_text_by_id(dump_ui(), "labActionLog")
+        assert "SEND" in log_txt, f"Acțiunea SEND nu a ajuns la gazdă! Primit: {log_txt!r}"
+        return log_txt, ""
+
+    run_test("FLD-006", "Câmp Mesaj (IME_ACTION_SEND)", "Acțiune editor: SEND", t_message_send)
+
+    # ROT-001: Rotație Portret -> Peisaj -> Portret (păstrare text + 0 crash-uri)
+    def t_rotation():
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+        adb("shell", "settings", "put", "system", "user_rotation", "1")
+        time.sleep(1.2)
+        ev_land = snap("rot_001_landscape")
+        adb("shell", "settings", "put", "system", "user_rotation", "0")
+        time.sleep(1.2)
+        got = get_text_by_id(dump_ui(), "labSimpleText")
+        assert "Qwertyuiop" in got, f"Text pierdut la rotație! Primit: {got!r}"
+        return f"Text păstrat ({len(got)} car.)", ev_land
+
+    run_test("ROT-001", "Rotație Portret -> Peisaj -> Portret", "Text păstrat intact, 0 crash", t_rotation)
+
+    # PERF-001: Timp afișare tastatură + memorie RAM (RSS) + gfxinfo P50/P90/P95/P99
     def t_perf_metrics():
         mem = adb("shell", "dumpsys", "meminfo", "com.dted.android")
         mm = re.search(r"TOTAL PSS:\s+(\d+)", mem)
         pss_mb = round(int(mm.group(1)) / 1024.0, 1) if mm else -1.0
-        return f"Display={kbd_display_ms} ms, TOTAL PSS={pss_mb} MB", ""
+        gfx = adb("shell", "dumpsys", "gfxinfo", "com.dted.android")
+        p50 = re.search(r"50th percentile:\s*([^\r\n]+)", gfx)
+        p95 = re.search(r"95th percentile:\s*([^\r\n]+)", gfx)
+        p99 = re.search(r"99th percentile:\s*([^\r\n]+)", gfx)
+        p_str = f"P50={p50.group(1).strip() if p50 else 'n/a'}, P95={p95.group(1).strip() if p95 else 'n/a'}, P99={p99.group(1).strip() if p99 else 'n/a'}"
+        return f"Display={kbd_display_ms} ms, PSS={pss_mb} MB, {p_str}", ""
 
-    run_test("PERF-001", "Metrici reale (timp afișare + RAM)", "Display < 2000 ms, RAM raportat", t_perf_metrics)
+    run_test("PERF-001", "Metrici reale (afișare + RAM + gfxinfo P50/P95/P99)", "RAM & frame timing măsurate", t_perf_metrics)
+
+    # EXT-001: Inventar aplicații externe pe telefon (verificare compatibilitate disponibilă)
+    def t_external_apps():
+        pkgs = adb("shell", "pm", "list", "packages")
+        targets = {
+            "WhatsApp": "com.whatsapp",
+            "Telegram": "org.telegram.messenger",
+            "Chrome": "com.android.chrome",
+            "SMS/Messages": "com.android.mms",
+        }
+        present = [name for name, pkg in targets.items() if f"package:{pkg}" in pkgs]
+        return f"Aplicații detectate pe telefon: {', '.join(present) or 'niciuna'}", ""
+
+    run_test("EXT-001", "Detectare aplicații externe țintă pe telefon", "WhatsApp/Telegram/Chrome/SMS", t_external_apps)
 
     # STAB-001: Zero crash-uri și zero ANR
     def t_stability():
@@ -327,6 +456,17 @@ def main() -> int:
         return "0 FATAL EXCEPTION / 0 ANR", ""
 
     run_test("STAB-001", "Stabilitate (0 Crash / 0 ANR)", "0 erori fatale", t_stability)
+
+    # Oprim înregistrarea video și o descărcăm local
+    try:
+        adb("shell", "pkill", "-INT", "screenrecord", check=False)
+        rec_proc.wait(timeout=5)
+    except Exception:
+        rec_proc.kill()
+    time.sleep(0.8)
+    adb("pull", video_remote, str(video_local), check=False)
+    adb("shell", "rm", "-f", video_remote, check=False)
+    video_note = str(video_local) if video_local.exists() else "indisponibil"
 
     # Generăm raportul oficial Markdown + JSON
     passed = sum(1 for r in results if r.status == "PASS")
@@ -337,6 +477,7 @@ def main() -> int:
         "",
         f"- **Data rulării**: `{now_str}`",
         f"- **Dispozitiv real**: `{model}` · Android `{android_ver}` (SDK `{sdk_ver}`) · `{W}x{H}`",
+        f"- **Înregistrare video E2E**: `{video_note}`",
         f"- **Rezultat sumar**: **{passed}/{len(results)} PASS**, `{failed}` FAIL",
         "",
         "| ID | Test | Status | Așteptat | Rezultat real | Durată |",
