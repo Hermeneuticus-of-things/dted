@@ -22,6 +22,63 @@ object ModelDownloader {
     ): OfflineModelManager.ResolvedModel {
         val targetDir = OfflineModelManager.modelDirectory(baseDir, spec)
         targetDir.mkdirs()
+
+        // Descărcare directă de fișiere (ex. SpeD Parakeet RO 110M FP32 de pe HuggingFace, Apache 2.0)
+        if (spec.directFiles.isNotEmpty()) {
+            val totalFiles = spec.directFiles.size
+            var doneFiles = 0
+            var totalDownloadedBytes = 0L
+            val estTotalBytes = spec.sizeMb.toLong().coerceAtLeast(1L) * 1024L * 1024L
+            for ((fileName, urlStr) in spec.directFiles) {
+                val tmpFile = File(targetDir, "$fileName.tmp")
+                val finalFile = File(targetDir, fileName)
+                try {
+                    onProgress(
+                        ((totalDownloadedBytes * 95) / estTotalBytes).toInt().coerceIn(0, 95),
+                        "Descarc $fileName (${doneFiles + 1}/$totalFiles)…",
+                    )
+                    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = true
+                        connectTimeout = 20_000
+                        readTimeout = 60_000
+                    }
+                    if (conn.responseCode !in 200..299) {
+                        throw IllegalStateException("Eroare HTTP ${conn.responseCode} la $fileName")
+                    }
+                    conn.inputStream.use { input ->
+                        FileOutputStream(tmpFile).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var lastPct = -1
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                                totalDownloadedBytes += n
+                                val pct = ((totalDownloadedBytes * 95) / estTotalBytes).toInt().coerceIn(0, 95)
+                                if (pct != lastPct) {
+                                    lastPct = pct
+                                    val mb = totalDownloadedBytes / (1024 * 1024)
+                                    onProgress(pct, "Descarc ${spec.shortName}: $mb / ${spec.sizeMb} MB…")
+                                }
+                            }
+                        }
+                    }
+                    if (finalFile.exists()) finalFile.delete()
+                    if (!tmpFile.renameTo(finalFile)) {
+                        tmpFile.copyTo(finalFile, overwrite = true)
+                        tmpFile.delete()
+                    }
+                    doneFiles++
+                } finally {
+                    if (tmpFile.exists()) tmpFile.delete()
+                }
+            }
+            val resolved = OfflineModelManager.resolveModel(baseDir, spec)
+                ?: throw IllegalStateException("Fișierele descărcate pentru ${spec.shortName} sunt incomplete.")
+            onProgress(100, "Modelul ${spec.shortName} este gata (100% offline).")
+            return resolved
+        }
+
         val tmpArchive = File(baseDir, "${spec.id}.tar.bz2.tmp")
 
         try {

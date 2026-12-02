@@ -56,4 +56,35 @@ class RomanianTextProcessorTest {
                 .contains("mulțumesc pentru vizionare"),
         )
     }
+
+    @Test
+    fun mergeWithPreviousSegmentFixesMidSentenceCapitalsAndDeduplicatesOverlap() {
+        // Majusculă falsă la mijlocul propoziției (exact bug-ul din captura reală!)
+        assertEquals(
+            "era finanțat de ruși.",
+            RomanianTextProcessor.mergeWithPreviousSegment("un candidat care", "Era finanțat de ruși."),
+        )
+        // După punct real -> majuscula se păstrează
+        assertEquals(
+            "Era finanțat de ruși.",
+            RomanianTextProcessor.mergeWithPreviousSegment("Alegerile s-au anulat.", "Era finanțat de ruși."),
+        )
+        // Nume propriu sau acronim -> majuscula se păstrează chiar și în mijlocul propoziției
+        assertEquals(
+            "România este în Europa",
+            RomanianTextProcessor.mergeWithPreviousSegment("pentru ca", "România este în Europa"),
+        )
+        assertEquals(
+            "ANAF verifică",
+            RomanianTextProcessor.mergeWithPreviousSegment("a transmis", "ANAF verifică"),
+        )
+        // Deduplicare cuvinte de la granița overlap-ului de 0,5 s
+        assertEquals(
+            "nu poate fi contestată",
+            RomanianTextProcessor.mergeWithPreviousSegment(
+                "anularea alegerilor din România",
+                "din România nu poate fi contestată",
+            ),
+        )
+    }
 }

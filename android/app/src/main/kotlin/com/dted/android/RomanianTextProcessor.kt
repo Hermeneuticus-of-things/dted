@@ -183,4 +183,73 @@ object RomanianTextProcessor {
         val lastEnd = trimmed.dropLast(1).indexOfLast { it in ".!?…\n" }
         return if (lastEnd < 0) "" else trimmed.substring(0, lastEnd + 1)
     }
+
+    /**
+     * Lipește curat un segment nou dictat după textul anterior:
+     * 1) Elimină 1–3 cuvinte duplicate de la graniță (rezultate din overlap-ul audio de 0,5 s).
+     * 2) Când textul anterior NU se termină cu punctuație de final de propoziție (. ! ? : … \n),
+     *    coboară majuscula falsă de la începutul segmentului nou dacă primul cuvânt este un cuvânt
+     *    comun românesc (ex. „un candidat care” + „Era finanțat” -> „era finanțat”).
+     */
+    fun mergeWithPreviousSegment(previousText: String, nextChunk: String): String {
+        var next = nextChunk.trim()
+        if (next.isEmpty()) return ""
+        val prev = previousText.trimEnd()
+        if (prev.isEmpty()) return next
+
+        // 1. Deduplicare overlap 1..3 cuvinte la graniță
+        val prevWords = prev.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val nextWords = next.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val maxOverlap = minOf(3, prevWords.size, nextWords.size)
+        var overlapCount = 0
+        fun normWord(w: String): String =
+            Normalizer.normalize(w.lowercase(), Normalizer.Form.NFD)
+                .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                .replace(Regex("[^a-z0-9]"), "")
+        for (k in maxOverlap downTo 1) {
+            var allMatch = true
+            for (i in 0 until k) {
+                val pw = normWord(prevWords[prevWords.size - k + i])
+                val nw = normWord(nextWords[i])
+                if (pw.isEmpty() || pw != nw) {
+                    allMatch = false
+                    break
+                }
+            }
+            if (allMatch) {
+                overlapCount = k
+                break
+            }
+        }
+        if (overlapCount > 0) {
+            next = nextWords.drop(overlapCount).joinToString(" ").trim()
+            if (next.isEmpty()) return ""
+        }
+
+        // 2. Corectare majusculă falsă la mijlocul propoziției (când segmentul anterior nu s-a încheiat cu . ! ? : \n)
+        val lastChar = prev.last()
+        val isSentenceEnd = lastChar in ".!?…:\n"
+        if (!isSentenceEnd && next.first().isUpperCase()) {
+            val firstToken = next.takeWhile { it.isLetter() || it == '-' }
+            val isAcronym = firstToken.length >= 2 && firstToken.all { it.isUpperCase() }
+            if (!isAcronym && firstToken.length >= 2) {
+                val lowerFirst = firstToken.lowercase()
+                val isCommonMidSentenceWord = lowerFirst in setOf(
+                    "era", "erau", "este", "sunt", "fost", "fi", "fie", "fiind",
+                    "deci", "dacă", "sau", "dar", "și", "însă", "totuși", "așadar",
+                    "pentru", "care", "când", "unde", "cum", "apoi", "atunci", "astfel",
+                    "deoarece", "fiindcă", "într-o", "într-un", "pe", "la", "cu", "din", "în", "să", "că", "nu",
+                    "mai", "foarte", "bine", "acum", "aici", "acolo", "ceva", "nimic", "toate", "mult",
+                    "trebuie", "vreau", "știu", "văd", "spun", "fac", "merg", "vin", "cred", "pare",
+                    "despre", "asupra", "dintre", "până", "după", "între", "fără", "prin", "către",
+                    "doar", "încă", "deja", "chiar", "numai", "decât", "măcar", "aproape", "departe",
+                    "un", "una", "unor", "unei", "cel", "cea", "cei", "cele", "acest", "aceasta", "aceste", "acești",
+                )
+                if (isCommonMidSentenceWord) {
+                    next = next.replaceFirstChar { it.lowercaseChar() }
+                }
+            }
+        }
+        return next
+    }
 }

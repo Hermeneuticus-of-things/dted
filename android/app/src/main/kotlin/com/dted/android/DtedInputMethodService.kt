@@ -940,14 +940,24 @@ class DtedInputMethodService : InputMethodService() {
             }
             return
         }
+        val beforeContext = if (hasLiveComposing) {
+            lastCommittedPhrase
+        } else {
+            ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+        }
+        val merged = RomanianTextProcessor.mergeWithPreviousSegment(beforeContext, chunk)
+        if (merged.isEmpty()) {
+            clearLiveComposing()
+            return
+        }
         val needsSpace = if (hasLiveComposing) {
             composingNeedsSpace
         } else {
             val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
             before.isNotEmpty() && !before.last().isWhitespace() &&
-                !chunk.startsWith("\n") && chunk.first() !in ".,;:!?)"
+                !merged.startsWith("\n") && merged.first() !in ".,;:!?)"
         }
-        val toCommit = (if (needsSpace) " " else "") + chunk
+        val toCommit = (if (needsSpace) " " else "") + merged
         val ok = ic.commitText(toCommit, 1)
         hasLiveComposing = false
         composingNeedsSpace = false

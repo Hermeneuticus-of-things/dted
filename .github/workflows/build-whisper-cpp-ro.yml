@@ -1,0 +1,73 @@
+name: Build whisper.cpp ARM64 JNI & eek/whisper-turbo-ro-en GGML
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-native-and-ggml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone whisper.cpp (v1.7.5)
+        run: |
+          git clone --depth 1 --branch v1.7.5 https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
+
+      - name: Build libdted_whisper.so for Android arm64-v8a (NEON + fp16 + dotprod)
+        run: |
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "Using NDK: $NDK_DIR"
+          cmake -S android/app/src/main/cpp -B /tmp/build-android-arm64 \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod" \
+            -DCMAKE_CXX_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod" \
+            -DWHISPER_CPP_DIR=/tmp/whisper.cpp
+          cmake --build /tmp/build-android-arm64 --target dted_whisper -j$(nproc)
+          mkdir -p /tmp/release-assets
+          cp /tmp/build-android-arm64/libdted_whisper.so /tmp/release-assets/libdted_whisper-arm64-v8a.so
+          ls -lh /tmp/release-assets/libdted_whisper-arm64-v8a.so
+
+      - name: Build host whisper-quantize tool
+        run: |
+          cmake -S /tmp/whisper.cpp -B /tmp/build-host -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/build-host --target whisper-quantize -j$(nproc)
+
+      - name: Install Python deps for HF -> GGML conversion
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --no-cache-dir transformers safetensors huggingface_hub numpy
+
+      - name: Download & convert eek/whisper-turbo-ro-en (MIT) to GGML Q5_0 and Q8_0
+        run: |
+          python3 -c '
+          from huggingface_hub import snapshot_download
+          snapshot_download("eek/whisper-turbo-ro-en", local_dir="/tmp/eek-ro", ignore_patterns=["ctranslate2-int8/*"])
+          '
+          git clone --depth 1 https://github.com/openai/whisper.git /tmp/openai-whisper
+          python3 /tmp/whisper.cpp/models/convert-h5-to-ggml.py /tmp/eek-ro /tmp/openai-whisper /tmp/ggml-out
+          /tmp/build-host/bin/whisper-quantize /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-eek-whisper-turbo-ro-q5_0.bin q5_0
+          /tmp/build-host/bin/whisper-quantize /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-eek-whisper-turbo-ro-q8_0.bin q8_0
+          cp /tmp/eek-ro/LICENSE /tmp/release-assets/LICENSE-MIT-eek-whisper-turbo-ro-en.txt || true
+          cd /tmp/release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: Publish models-ro-ggml-v1 release assets (--latest=false)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete models-ro-ggml-v1 --yes 2>/dev/null || true
+          gh release create models-ro-ggml-v1 /tmp/release-assets/* \
+            --target main \
+            --latest=false \
+            --title "D&Ted Android Romanian Models (GGML + whisper.cpp ARM64)" \
+            --notes "Prebuilt libdted_whisper.so (arm64-v8a NEON+fp16+dotprod) and GGML Q5_0 / Q8_0 conversions of eek/whisper-turbo-ro-en (MIT license, Radu-Sebastian Amarie)."

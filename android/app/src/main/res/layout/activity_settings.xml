@@ -133,6 +133,88 @@
                 android:progressTint="@color/dted_accent"
                 android:visibility="gone" />
 
+            <!-- eek Whisper Turbo RO Q5_0 (Clasa Desktop 5,4% WER · whisper.cpp beam=5, context continuu) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="eek Whisper Turbo RO Q5_0 (Clasa Desktop · Recomandat)"
+                        android:textColor="@color/dted_text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Modelul românesc 5,4% WER, beam=5 + context continuu (whisper.cpp) · 570 MB"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnModelEekRo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="@color/dted_accent"
+                    android:minHeight="36dp"
+                    android:text="Descarcă"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- SpeD Parakeet RO 110M (UPB 2.600h română, FP32, Apache 2.0) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SpeD Parakeet RO 110M (UPB · 2.600h română, FP32)"
+                        android:textColor="@color/dted_text"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Antrenat exclusiv pe română la Politehnica București, fără cuantizare int8 · 453 MB"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnModelSpedRo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="@color/dted_accent"
+                    android:minHeight="36dp"
+                    android:text="Descarcă"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
             <!-- Whisper Turbo RO (Recomandat pentru română strictă) -->
             <LinearLayout
                 android:layout_width="match_parent"

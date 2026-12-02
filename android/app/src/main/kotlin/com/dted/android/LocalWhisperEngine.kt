@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
@@ -60,6 +61,8 @@ class LocalWhisperEngine(
     private var recordThread: Thread? = null
     private val pcmBuffer = ByteArrayOutputStream()
     private var startTimeMs: Long = 0L
+    @Volatile
+    private var recentPromptContext: String = ""
 
     private val timerTick = object : Runnable {
         override fun run() {
@@ -92,6 +95,7 @@ class LocalWhisperEngine(
         Log.i(TAG, "start() model=${resolved.spec.id} (${resolved.spec.kind})")
         isListening = true
         isDecodingFinal = false
+        recentPromptContext = ""
         segmentGeneration.incrementAndGet()
         startTimeMs = System.currentTimeMillis()
         postState(true)
@@ -103,7 +107,7 @@ class LocalWhisperEngine(
         // Preîncărcăm modelul în fundal imediat ce pornește microfonul
         executor.execute {
             try {
-                SharedRecognizer.getOrLoad(context)
+                SharedRecognizer.preload(context)
             } catch (e: Exception) {
                 Log.e(TAG, "Preload failed: ${e.message}", e)
             }
@@ -153,17 +157,12 @@ class LocalWhisperEngine(
                 val (normalized, hasSpeech) = AudioSignalGuard.normalizeForWhisper(samples)
                 if (!hasSpeech || !isListening || segmentGeneration.get() != gen) return@execute
 
-                val (recognizer, _) = SharedRecognizer.getOrLoad(context)
-                if (!isListening || segmentGeneration.get() != gen) return@execute
-
-                val stream = recognizer.createStream()
-                val text = try {
-                    stream.acceptWaveform(normalized, AudioSignalGuard.SAMPLE_RATE)
-                    recognizer.decode(stream)
-                    recognizer.getResult(stream).text.trim()
-                } finally {
-                    stream.release()
-                }
+                val (text, _) = SharedRecognizer.decodeSamples(
+                    context = context,
+                    samples = normalized,
+                    initialPrompt = recentPromptContext,
+                    beamSize = 1,
+                )
                 if (isListening && segmentGeneration.get() == gen && text.isNotEmpty()) {
                     // Confidențialitate (Secțiunea 13.1): NU logăm conținutul dictat în logcat!
                     Log.i(TAG, "interim preview len=${text.length}")
@@ -207,31 +206,18 @@ class LocalWhisperEngine(
                     }
                     return@execute
                 }
-                val (recognizer, spec) = SharedRecognizer.getOrLoad(context)
-                val chunks = if (spec.kind == OfflineModelManager.ModelKind.WHISPER) {
-                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
-                } else {
-                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 45, minSearchSec = 38)
-                }
-                val parts = mutableListOf<String>()
-                for (chunk in chunks) {
-                    if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
-                    val stream = recognizer.createStream()
-                    try {
-                        stream.acceptWaveform(chunk, AudioSignalGuard.SAMPLE_RATE)
-                        recognizer.decode(stream)
-                        val piece = recognizer.getResult(stream).text.trim()
-                        if (piece.isNotEmpty()) parts.add(piece)
-                    } finally {
-                        stream.release()
-                    }
-                }
-                val text = parts.joinToString(" ").trim()
+                val (text, spec) = SharedRecognizer.decodeSamples(
+                    context = context,
+                    samples = normalized,
+                    initialPrompt = recentPromptContext,
+                    beamSize = 5,
+                )
                 val elapsed = System.currentTimeMillis() - t0
                 SharedRecognizer.recordDecodeLatency(elapsed)
                 // Confidențialitate (Secțiunea 13.1): doar metadate tehnice, fără text dictat în logcat!
                 Log.i(TAG, "decode() done in ${elapsed}ms model=${spec.id} len=${text.length}")
                 if (text.isNotEmpty()) {
+                    recentPromptContext = (recentPromptContext + " " + text).trim().takeLast(180)
                     mainHandler.post { onFinal(text) }
                 } else {
                     mainHandler.post { onPartial("") }
@@ -290,6 +276,8 @@ class LocalWhisperEngine(
 
         // Bloc de 3200 bytes = 1600 eșantioane = 100 ms la 16 kHz mono 16-bit
         val chunk = ByteArray(3200)
+        // Pre-roll ring buffer (300 ms = 3 blocuri) ca să NU tăiem niciodată prima silabă!
+        val preRoll = ArrayDeque<ByteArray>(4)
         var speechDetectedInSegment = false
         var silenceChunks = 0
         var segmentChunks = 0
@@ -308,12 +296,23 @@ class LocalWhisperEngine(
                 val threshold = max(0.0035f, noiseFloor * 2.2f)
                 val isVoice = rms >= threshold
                 if (isVoice) {
+                    if (!speechDetectedInSegment) {
+                        synchronized(pcmBuffer) {
+                            for (pre in preRoll) {
+                                pcmBuffer.write(pre)
+                            }
+                        }
+                        preRoll.clear()
+                    }
                     speechDetectedInSegment = true
                     silenceChunks = 0
                 } else {
                     noiseFloor = noiseFloor * 0.92f + rms * 0.08f
                     if (speechDetectedInSegment) {
                         silenceChunks++
+                    } else {
+                        if (preRoll.size >= 3) preRoll.removeFirst()
+                        preRoll.addLast(chunk.copyOf(read))
                     }
                 }
 
@@ -328,7 +327,7 @@ class LocalWhisperEngine(
                 var toPreview: Pair<ByteArray, Long>? = null
                 synchronized(pcmBuffer) {
                     // Nu ștergem NICIODATĂ buffer-ul înainte de decodare (limită 60 s per segment)
-                    if (pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 60) {
+                    if (speechDetectedInSegment && pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 60) {
                         pcmBuffer.write(chunk, 0, read)
                     }
                     if (speechDetectedInSegment) {
@@ -336,20 +335,31 @@ class LocalWhisperEngine(
                         chunksSincePreview++
                     }
 
-                    // Auto-flush rapid la ~0.6 s de pauză după voce, sau la 4.5 s cu micro-pauză, sau max 6.0 s continuu
-                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 4 && silenceChunks >= 6
-                    val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 45 && silenceChunks >= 2
-                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 60
+                    // Segmentare naturală pentru română vorbită fluent:
+                    // - pauză reală ~1,1 s după voce (NU 0,6 s care tăia la fiecare respirație!)
+                    // - micro-pauză naturală de 0,3 s după 7,0 s de vorbire
+                    // - limită sigură 12,0 s (cu overlap audio 0,5 s păstrat în buffer ca să nu taie cuvinte!)
+                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 8 && silenceChunks >= 11
+                    val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 70 && silenceChunks >= 3
+                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 120
                     if (shouldFlushOnPause || shouldFlushOnDip || shouldFlushOnLength) {
-                        toFlush = pcmBuffer.toByteArray()
+                        val fullBytes = pcmBuffer.toByteArray()
+                        toFlush = fullBytes
                         pcmBuffer.reset()
-                        speechDetectedInSegment = false
+                        if (shouldFlushOnLength && fullBytes.size > 16000) {
+                            // Păstrăm ultimele 0,5 s (16.000 bytes) ca overlap pentru segmentul următor
+                            pcmBuffer.write(fullBytes, fullBytes.size - 16000, 16000)
+                            segmentChunks = 5
+                            speechDetectedInSegment = true
+                        } else {
+                            speechDetectedInSegment = false
+                            segmentChunks = 0
+                        }
                         silenceChunks = 0
-                        segmentChunks = 0
                         chunksSincePreview = 0
                         segmentGeneration.incrementAndGet()
-                    } else if (speechDetectedInSegment && segmentChunks >= 16 && chunksSincePreview >= 15 && !isInterimBusy.get() && !isDecodingFinal) {
-                        // Previzualizare live în timp real (nu blochează și nu întârzie flush-ul final!)
+                    } else if (speechDetectedInSegment && segmentChunks >= 20 && chunksSincePreview >= 20 && !isInterimBusy.get() && !isDecodingFinal) {
+                        // Previzualizare live la fiecare ~2 s (nu sufocă CPU-ul și nu întârzie flush-ul final!)
                         toPreview = pcmBuffer.toByteArray() to segmentGeneration.get()
                         chunksSincePreview = 0
                     }
@@ -435,6 +445,8 @@ class LocalWhisperEngine(
 
         @Volatile
         private var cached: OfflineRecognizer? = null
+        @Volatile
+        private var cachedWhisperCppPtr: Long = 0L
         private var cachedSpec: OfflineModelManager.ModelSpec? = null
         @Volatile
         private var cachedKey: RecognizerCacheKey? = null
@@ -606,6 +618,16 @@ class LocalWhisperEngine(
 
             fun buildRecognizer(provider: String): OfflineRecognizer {
                 val modelConfig = when (resolved.spec.kind) {
+                    OfflineModelManager.ModelKind.WHISPER_CPP_GGML ->
+                        throw IllegalStateException("Modelele GGML rulează prin WhisperCppBridge, nu sherpa-onnx.")
+                    OfflineModelManager.ModelKind.NEMO_CTC -> OfflineModelConfig(
+                        nemo = OfflineNemoEncDecCtcModelConfig(
+                            model = resolved.encoderPath,
+                        ),
+                        tokens = resolved.tokensPath,
+                        numThreads = threads,
+                        provider = provider,
+                    )
                     OfflineModelManager.ModelKind.NEMO_TRANSDUCER -> OfflineModelConfig(
                         transducer = OfflineTransducerModelConfig(
                             encoder = resolved.encoderPath,
@@ -673,6 +695,125 @@ class LocalWhisperEngine(
             return Pair(created, resolved.spec)
         }
 
+        @Synchronized
+        fun preload(context: Context) {
+            val resolved = OfflineModelManager.findAnyInstalled(
+                context.filesDir,
+                DtedPrefs.getActiveModelId(context),
+            ) ?: return
+            if (resolved.spec.kind == OfflineModelManager.ModelKind.WHISPER_CPP_GGML) {
+                getOrLoadWhisperCpp(context, resolved, DtedPrefs.getActiveModelId(context) ?: resolved.spec.id, DtedPrefs.getKeyboardLanguage(context))
+            } else {
+                getOrLoad(context)
+            }
+        }
+
+        @Synchronized
+        private fun getOrLoadWhisperCpp(
+            context: Context,
+            resolved: OfflineModelManager.ResolvedModel,
+            requestedModelId: String,
+            language: String,
+        ): Pair<Long, OfflineModelManager.ModelSpec> {
+            val desiredKey = RecognizerCacheKey(resolved.spec.id, language.lowercase(), "whisper.cpp-neon")
+            val existingSpec = cachedSpec
+            if (cachedWhisperCppPtr != 0L && existingSpec != null && cachedKey == desiredKey) {
+                return Pair(cachedWhisperCppPtr, existingSpec)
+            }
+            release()
+            if (!WhisperCppBridge.isNativeAvailable()) {
+                throw IllegalStateException("Biblioteca nativă libdted_whisper.so lipsește din acest APK.")
+            }
+            val cpus = Runtime.getRuntime().availableProcessors()
+            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            Log.i(TAG, "Loading whisper.cpp GGML model=${resolved.spec.id} threads=$threads lang=$language")
+            val ptr = WhisperCppBridge.nativeInit(resolved.encoderPath)
+            if (ptr == 0L) {
+                throw IllegalStateException("Nu am putut inițializa modelul GGML ${resolved.spec.id}.")
+            }
+            cachedWhisperCppPtr = ptr
+            cachedSpec = resolved.spec
+            cachedKey = desiredKey
+            lastTelemetry = AcceleratorTelemetry(
+                requestedModelId = requestedModelId,
+                activeModelId = resolved.spec.id,
+                didModelFallback = resolved.spec.id != requestedModelId,
+                language = language.lowercase(),
+                requestedProvider = "cpu",
+                initializedProvider = "whisper.cpp-neon",
+                confirmedExecution = "CPU ARM64 NEON ($threads fire · whisper.cpp beam=5)",
+                didFallbackToCpu = false,
+                fallbackReason = null,
+                threads = threads,
+                lastDecodeMs = lastDecodeMs,
+                avgDecodeMs = currentAvgDecodeMs(),
+                decodeCount = decodeCount,
+            )
+            return Pair(ptr, resolved.spec)
+        }
+
+        /** Decodare unificată (sherpa-onnx sau whisper.cpp GGML cu beam_size=5 + initial_prompt). */
+        @Synchronized
+        fun decodeSamples(
+            context: Context,
+            samples: FloatArray,
+            initialPrompt: String = "",
+            beamSize: Int = 5,
+            modelIdOverride: String? = null,
+            providerOverride: String? = null,
+            languageOverride: String? = null,
+        ): Pair<String, OfflineModelManager.ModelSpec> {
+            val requestedModelId = modelIdOverride ?: DtedPrefs.getActiveModelId(context) ?: OfflineModelManager.WHISPER_TURBO.id
+            val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, requestedModelId)
+                ?: throw IllegalStateException("Niciun model local instalat.")
+            val lang = (languageOverride ?: DtedPrefs.getKeyboardLanguage(context)).lowercase()
+            if (resolved.spec.kind == OfflineModelManager.ModelKind.WHISPER_CPP_GGML) {
+                val (ptr, spec) = getOrLoadWhisperCpp(context, resolved, requestedModelId, lang)
+                val cpus = Runtime.getRuntime().availableProcessors()
+                val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+                val chunks = splitIntoWhisperChunks(samples, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 20, minSearchSec = 14)
+                val parts = mutableListOf<String>()
+                var prompt = initialPrompt
+                for (chunk in chunks) {
+                    if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
+                    val piece = WhisperCppBridge.nativeTranscribe(
+                        ctxPtr = ptr,
+                        samples = chunk,
+                        language = lang,
+                        initialPrompt = prompt,
+                        threads = threads,
+                        beamSize = beamSize,
+                    ).trim()
+                    if (piece.isNotEmpty()) {
+                        parts.add(piece)
+                        prompt = (prompt + " " + piece).trim().takeLast(180)
+                    }
+                }
+                return Pair(parts.joinToString(" ").trim(), spec)
+            }
+
+            val (recognizer, spec) = getOrLoad(context, modelIdOverride, providerOverride, languageOverride)
+            val chunks = if (spec.kind == OfflineModelManager.ModelKind.WHISPER) {
+                splitIntoWhisperChunks(samples, AudioSignalGuard.SAMPLE_RATE)
+            } else {
+                splitIntoWhisperChunks(samples, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 45, minSearchSec = 38)
+            }
+            val parts = mutableListOf<String>()
+            for (chunk in chunks) {
+                if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
+                val stream = recognizer.createStream()
+                try {
+                    stream.acceptWaveform(chunk, AudioSignalGuard.SAMPLE_RATE)
+                    recognizer.decode(stream)
+                    val piece = recognizer.getResult(stream).text.trim()
+                    if (piece.isNotEmpty()) parts.add(piece)
+                } finally {
+                    stream.release()
+                }
+            }
+            return Pair(parts.joinToString(" ").trim(), spec)
+        }
+
         /** Decodare directă pe eșantioane float 16 kHz — folosită de suita de benchmark reproductibil pe dispozitiv. */
         @Synchronized
         fun decodeFloatSamplesForBenchmark(
@@ -683,12 +824,13 @@ class LocalWhisperEngine(
             language: String = "ro",
         ): DirectDecodeResult {
             val tLoad0 = System.currentTimeMillis()
-            val (recognizer, spec) = getOrLoad(
-                context = context,
-                modelIdOverride = modelId,
-                providerOverride = provider,
-                languageOverride = language,
-            )
+            val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, modelId)
+                ?: throw IllegalStateException("Modelul $modelId nu este instalat.")
+            if (resolved.spec.kind == OfflineModelManager.ModelKind.WHISPER_CPP_GGML) {
+                getOrLoadWhisperCpp(context, resolved, modelId, language)
+            } else {
+                getOrLoad(context, modelIdOverride = modelId, providerOverride = provider, languageOverride = language)
+            }
             val loadMs = System.currentTimeMillis() - tLoad0
             val tel = lastTelemetry
             val (normalized, hasSpeech) = AudioSignalGuard.normalizeForWhisper(samples)
@@ -696,29 +838,19 @@ class LocalWhisperEngine(
             val text = if (!hasSpeech) {
                 ""
             } else {
-                val chunks = if (spec.kind == OfflineModelManager.ModelKind.WHISPER) {
-                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
-                } else {
-                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 45, minSearchSec = 38)
-                }
-                val parts = mutableListOf<String>()
-                for (chunk in chunks) {
-                    if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
-                    val stream = recognizer.createStream()
-                    try {
-                        stream.acceptWaveform(chunk, AudioSignalGuard.SAMPLE_RATE)
-                        recognizer.decode(stream)
-                        val piece = recognizer.getResult(stream).text.trim()
-                        if (piece.isNotEmpty()) parts.add(piece)
-                    } finally {
-                        stream.release()
-                    }
-                }
-                parts.joinToString(" ").trim()
+                decodeSamples(
+                    context = context,
+                    samples = normalized,
+                    initialPrompt = "",
+                    beamSize = 5,
+                    modelIdOverride = modelId,
+                    providerOverride = provider,
+                    languageOverride = language,
+                ).first
             }
             val decodeMs = System.currentTimeMillis() - tDec0
             return DirectDecodeResult(
-                modelId = spec.id,
+                modelId = resolved.spec.id,
                 providerRequested = provider,
                 providerInitialized = tel?.initializedProvider ?: provider,
                 didFallbackToCpu = tel?.didFallbackToCpu ?: false,
@@ -732,6 +864,13 @@ class LocalWhisperEngine(
         fun release() {
             cached?.release()
             cached = null
+            if (cachedWhisperCppPtr != 0L) {
+                try {
+                    WhisperCppBridge.nativeFree(cachedWhisperCppPtr)
+                } catch (_: Throwable) {
+                }
+                cachedWhisperCppPtr = 0L
+            }
             cachedSpec = null
             cachedKey = null
         }
