@@ -76,4 +76,11 @@ object DtedPrefs {
     fun setTerms(context: Context, terms: String) {
         prefs(context).edit().putString("terms", terms.trim()).apply()
     }
+
+    fun getKeyboardLanguage(context: Context): String =
+        prefs(context).getString("ime_language", "ro") ?: "ro"
+
+    fun setKeyboardLanguage(context: Context, lang: String) {
+        prefs(context).edit().putString("ime_language", lang).apply()
+    }
 }

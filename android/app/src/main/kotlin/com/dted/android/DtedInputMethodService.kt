@@ -45,7 +45,8 @@ class DtedInputMethodService : InputMethodService() {
     private var btnCompactSend: TextView? = null
 
     private var keyDtedMic: TextView? = null
-    private var keyReviewMode: TextView? = null
+    private var keyLang: TextView? = null
+    private var keySpace: TextView? = null
     private var reviewBar: View? = null
     private var txtReviewStatus: TextView? = null
     private var btnReviewInsert: TextView? = null
@@ -134,7 +135,8 @@ class DtedInputMethodService : InputMethodService() {
         btnCompactSend = view.findViewById(R.id.btnCompactSend)
 
         keyDtedMic = view.findViewById(R.id.keyDtedMic)
-        keyReviewMode = view.findViewById(R.id.keyReviewMode)
+        keyLang = view.findViewById(R.id.keyLang)
+        keySpace = view.findViewById(R.id.keySpace)
         reviewBar = view.findViewById(R.id.reviewBar)
         txtReviewStatus = view.findViewById(R.id.txtReviewStatus)
         btnReviewInsert = view.findViewById(R.id.btnReviewInsert)
@@ -157,17 +159,20 @@ class DtedInputMethodService : InputMethodService() {
         btnCompactSend?.setOnClickListener { handleEnter() }
         view.findViewById<TextView>(R.id.btnCompactSwitchIme).setOnClickListener { showImePicker() }
 
-        // Bara tastaturii complete
+        // Bara tastaturii complete (stil SwiftKey: minimalistă, cu ⚙ Setări și 🎤 mic)
         keyDtedMic?.setOnClickListener { onDtedMicTapped() }
+        view.findViewById<TextView>(R.id.keySettings).setOnClickListener { openSettingsFromIme() }
         view.findViewById<TextView>(R.id.keyCollapseCompact).setOnClickListener {
             state.compactVoiceMode = true
             updateCompactModeVisibility()
         }
 
-        keyReviewMode?.setOnClickListener {
-            state.reviewBeforeInsert = !state.reviewBeforeInsert
-            DtedPrefs.setReviewMode(this, state.reviewBeforeInsert)
-            updateReviewModeLabel()
+        keyLang?.setOnClickListener {
+            val lang = state.toggleLanguage()
+            DtedPrefs.setKeyboardLanguage(this, lang.code)
+            LocalWhisperEngine.SharedRecognizer.release()
+            updateLanguageUi()
+            rebuildKeys()
         }
 
         view.findViewById<TextView>(R.id.keyCopy).setOnClickListener { copyActiveOrLastText() }
@@ -244,7 +249,12 @@ class DtedInputMethodService : InputMethodService() {
             handleEnter()
         }
 
-        updateReviewModeLabel()
+        state.language = if (DtedPrefs.getKeyboardLanguage(this) == "en") {
+            KeyboardState.Language.EN
+        } else {
+            KeyboardState.Language.RO
+        }
+        updateLanguageUi()
         updateCompactModeVisibility()
         updateMicVisual(engine?.isListening == true, 0)
         rebuildKeys()
@@ -254,12 +264,17 @@ class DtedInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         state.reviewBeforeInsert = DtedPrefs.isReviewMode(this)
+        state.language = if (DtedPrefs.getKeyboardLanguage(this) == "en") {
+            KeyboardState.Language.EN
+        } else {
+            KeyboardState.Language.RO
+        }
         isPasswordField = KeyboardState.isPasswordInputType(info?.inputType ?: 0)
         if (isPasswordField) {
             state.compactVoiceMode = false
             if (engine?.isListening == true) engine?.stop()
         }
-        updateReviewModeLabel()
+        updateLanguageUi()
         updateCompactModeVisibility()
         updateEnterLabel(info)
         updateAutoShift()
@@ -451,22 +466,16 @@ class DtedInputMethodService : InputMethodService() {
         fullKeyboardContainer?.visibility = if (compact) View.GONE else View.VISIBLE
     }
 
-    private fun updateEnterLabel(info: EditorInfo?) {
-        val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        val label = when (action) {
-            EditorInfo.IME_ACTION_SEND -> "Trimite"
-            EditorInfo.IME_ACTION_SEARCH -> "Caută"
-            EditorInfo.IME_ACTION_GO -> "Mergi"
-            EditorInfo.IME_ACTION_NEXT -> "Urm."
-            else -> "↵"
-        }
-        keyEnter?.text = label
-        keyEnter?.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (label.length > 1) 12f else 18f)
-        btnCompactSend?.text = if (action == EditorInfo.IME_ACTION_SEND) "➤" else "↵"
+    private fun updateEnterLabel(@Suppress("UNUSED_PARAMETER") info: EditorInfo?) {
+        // Enter rămâne mereu ↵ normal ca la orice tastatură obișnuită (fără buton „Trimite” special)
+        keyEnter?.text = "↵"
+        keyEnter?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        btnCompactSend?.text = "↵"
     }
 
-    private fun updateReviewModeLabel() {
-        keyReviewMode?.text = if (state.reviewBeforeInsert) "Revizuire" else "Direct"
+    private fun updateLanguageUi() {
+        keyLang?.text = state.language.code.uppercase()
+        keySpace?.text = state.language.spaceLabel
     }
 
     private fun updateMicVisual(listening: Boolean, elapsedSec: Int) {
@@ -477,7 +486,7 @@ class DtedInputMethodService : InputMethodService() {
                 btn.setBackgroundResource(R.drawable.bg_key_danger)
                 btn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_danger))
             } else {
-                btn.text = if (isPasswordField) "🔒 D&TED" else "● D&TED"
+                btn.text = if (isPasswordField) "🔒" else "🎤"
                 btn.setBackgroundResource(if (isPasswordField) R.drawable.bg_key_action else R.drawable.bg_key_accent)
                 btn.setTextColor(
                     ContextCompat.getColor(this, if (isPasswordField) R.color.dted_text else R.color.dted_on_accent),
@@ -490,7 +499,7 @@ class DtedInputMethodService : InputMethodService() {
                 cbtn.setBackgroundResource(R.drawable.bg_key_danger)
                 cbtn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_danger))
             } else {
-                cbtn.text = "● Dictează local (D&TED)"
+                cbtn.text = "🎤 Dictează local"
                 cbtn.setBackgroundResource(R.drawable.bg_key_accent)
                 cbtn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_accent))
             }
@@ -549,8 +558,12 @@ class DtedInputMethodService : InputMethodService() {
             }
         }
 
-        for (ch in state.diacriticsRow()) {
-            diacRow.addView(makeKeyView(ch, weight = 1f, isAction = true, textSp = 15f) { commitChar(ch) })
+        val showDiac = state.shouldShowDiacriticsRow()
+        diacRow.visibility = if (showDiac) View.VISIBLE else View.GONE
+        if (showDiac) {
+            for (ch in state.diacriticsRow()) {
+                diacRow.addView(makeKeyView(ch, weight = 1f, isAction = true, textSp = 15f) { commitChar(ch) })
+            }
         }
 
         val rows = state.rows()
