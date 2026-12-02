@@ -245,7 +245,7 @@ class LocalWhisperEngine(
                     whisper = OfflineWhisperModelConfig(
                         encoder = resolved.encoderPath,
                         decoder = resolved.decoderPath,
-                        language = "ro",
+                        language = DtedPrefs.getKeyboardLanguage(context),
                         task = "transcribe",
                     ),
                     tokens = resolved.tokensPath,

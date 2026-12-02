@@ -136,82 +136,75 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Bara D&TED (dictare locală + unelte rapide) -->
+        <!-- Bara superioară minimalistă stil SwiftKey (36 dp: RO/EN, unelte discrete, ⚙ Setări, 🎤 mic în dreapta) -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="36dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="2dp"
             android:paddingEnd="2dp">
 
             <TextView
-                android:id="@+id/keyDtedMic"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:id="@+id/keyLang"
+                android:layout_width="38dp"
+                android:layout_height="32dp"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_accent"
+                android:background="@drawable/bg_key_action"
                 android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="● D&amp;TED"
-                android:textColor="@color/dted_on_accent"
-                android:textSize="13sp"
+                android:text="RO"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/keyReviewMode"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:id="@+id/keyPaste"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
                 android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
-                android:paddingStart="7dp"
-                android:paddingEnd="7dp"
-                android:text="Direct"
+                android:text="📋"
                 android:textColor="@color/dted_text"
-                android:textSize="11sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/keyCopy"
-                android:layout_width="0dp"
-                android:layout_height="34dp"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
                 android:layout_marginEnd="4dp"
-                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
-                android:text="Copiază"
+                android:text="✂"
                 android:textColor="@color/dted_text"
-                android:textSize="11sp" />
-
-            <TextView
-                android:id="@+id/keyPaste"
-                android:layout_width="0dp"
-                android:layout_height="34dp"
-                android:layout_marginEnd="4dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_key_action"
-                android:gravity="center"
-                android:text="Lipește"
-                android:textColor="@color/dted_text"
-                android:textSize="11sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/keyUndoPhrase"
-                android:layout_width="0dp"
-                android:layout_height="34dp"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
                 android:layout_marginEnd="4dp"
-                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
-                android:text="Șterge"
+                android:text="↶"
                 android:textColor="@color/dted_text"
-                android:textSize="11sp" />
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/keySettings"
+                android:layout_width="36dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="⚙"
+                android:textColor="@color/dted_text"
+                android:textSize="15sp" />
 
             <TextView
                 android:id="@+id/keyCollapseCompact"
-                android:layout_width="32dp"
-                android:layout_height="34dp"
+                android:layout_width="34dp"
+                android:layout_height="32dp"
                 android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
@@ -222,12 +215,32 @@
             <TextView
                 android:id="@+id/keySwitchIme"
                 android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_height="32dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="🌐"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- Buton mic, discret de dictare locală în dreapta (exact ca la SwiftKey) -->
+            <TextView
+                android:id="@+id/keyDtedMic"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:minWidth="42dp"
+                android:background="@drawable/bg_key_accent"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="🎤"
+                android:textColor="@color/dted_on_accent"
+                android:textSize="14sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Rând opțional permanent de cifre (1-0), activabil din Setări -->

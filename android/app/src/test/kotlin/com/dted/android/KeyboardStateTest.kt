@@ -85,5 +85,10 @@ class KeyboardStateTest {
         assertEquals("ă", state.longPressAlternate("a"))
         assertEquals("Ș", state.longPressAlternate("S"))
         assertEquals("1", state.longPressAlternate("q"))
+
+        assertTrue(state.shouldShowDiacriticsRow())
+        assertEquals(KeyboardState.Language.EN, state.toggleLanguage())
+        assertFalse(state.shouldShowDiacriticsRow())
+        assertEquals("English · D&TED", state.language.spaceLabel)
     }
 }

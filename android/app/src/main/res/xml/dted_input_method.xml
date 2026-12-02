@@ -4,5 +4,9 @@
     <subtype
         android:imeSubtypeLocale="ro_RO"
         android:imeSubtypeMode="keyboard"
-        android:label="@string/ime_label" />
+        android:label="Tastatură D&amp;TED (Română)" />
+    <subtype
+        android:imeSubtypeLocale="en_US"
+        android:imeSubtypeMode="keyboard"
+        android:label="D&amp;TED Keyboard (English)" />
 </input-method>

@@ -10,12 +10,25 @@ class KeyboardState {
 
     enum class Mode { LETTERS, SYMBOLS }
     enum class ShiftState { OFF, ONCE, CAPS_LOCK }
+    enum class Language(val code: String, val spaceLabel: String) {
+        RO("ro", "Română · D&TED"),
+        EN("en", "English · D&TED"),
+    }
 
     var mode: Mode = Mode.LETTERS
         private set
 
     var shift: ShiftState = ShiftState.ONCE
         private set
+
+    var language: Language = Language.RO
+
+    fun toggleLanguage(): Language {
+        language = if (language == Language.RO) Language.EN else Language.RO
+        return language
+    }
+
+    fun shouldShowDiacriticsRow(): Boolean = language == Language.RO && mode == Mode.LETTERS
 
     /** Dacă e true, textul dictat trece prin bara de revizuire înainte de inserare. */
     var reviewBeforeInsert: Boolean = false
