@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DTED" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/dted_bg</item>
+        <item name="android:statusBarColor">@color/dted_panel</item>
+        <item name="colorPrimary">@color/dted_accent</item>
+        <item name="colorOnPrimary">@color/dted_on_accent</item>
+        <item name="colorSurface">@color/dted_panel</item>
+        <item name="colorOnSurface">@color/dted_text</item>
+        <item name="colorError">@color/dted_danger</item>
+    </style>
+</resources>

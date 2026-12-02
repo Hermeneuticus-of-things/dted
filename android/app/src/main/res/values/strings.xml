@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">D&amp;TED</string>
+    <string name="app_subtitle">Dictare și transcriere în limba română</string>
+    <string name="btn_dictate">● Dictează</string>
+    <string name="btn_stop">■ Oprește</string>
+    <string name="btn_copy">Copiază</string>
+    <string name="btn_share">Exportă / Trimite</string>
+    <string name="btn_undo_sentence">Șterge fraza</string>
+    <string name="btn_terms">Termeni</string>
+    <string name="btn_bubble_on">Bulă flotantă</string>
+    <string name="btn_bubble_off">Oprește bula</string>
+    <string name="editor_hint">Apasă „Dictează” și vorbește în limba română. Comenzi: punct, virgulă, paragraf nou, șterge ultima propoziție.</string>
+    <string name="status_ready">Pregătit (limba română, local)</string>
+    <string name="status_listening">Ascult… vorbește liber în română</string>
+    <string name="accessibility_service_label">D&amp;TED — Dictare în orice aplicație</string>
+    <string name="accessibility_service_description">Permite D&amp;TED să scrie textul dictat în română direct în câmpul de text activ din orice aplicație. Nu scrie niciodată în câmpuri de parolă sau PIN.</string>
+    <string name="bubble_notification_title">D&amp;TED — Bulă activă</string>
+    <string name="bubble_notification_text">Atinge bula flotantă pentru a dicta în orice aplicație.</string>
+</resources>

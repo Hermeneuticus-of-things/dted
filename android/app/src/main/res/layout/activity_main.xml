@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dted_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Antet D&TED -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/dted_panel"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textColor="@color/dted_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_subtitle"
+                android:textColor="@color/dted_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnBubble"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="@string/btn_bubble_on"
+            android:textColor="@color/dted_text"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Bara de unelte -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnCopy"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:text="@string/btn_copy"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnShare"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:text="@string/btn_share"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnUndoSentence"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:text="@string/btn_undo_sentence"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnTerms"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:text="@string/btn_terms"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Editor principal pe hârtie caldă -->
+    <EditText
+        android:id="@+id/editorText"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_editor_paper"
+        android:gravity="top|start"
+        android:hint="@string/editor_hint"
+        android:inputType="textMultiLine|textCapSentences"
+        android:lineSpacingMultiplier="1.3"
+        android:padding="14dp"
+        android:textColor="@color/dted_text"
+        android:textColorHint="@color/dted_muted"
+        android:textSize="17sp" />
+
+    <!-- Text live provizoriu -->
+    <TextView
+        android:id="@+id/partialText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="start"
+        android:maxLines="2"
+        android:textColor="@color/dted_muted"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <!-- Buton mare Dictează / Oprește -->
+    <Button
+        android:id="@+id/btnDictate"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/dted_danger"
+        android:text="@string/btn_dictate"
+        android:textColor="@color/dted_on_accent"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <!-- Linie de stare -->
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/status_ready"
+        android:textColor="@color/dted_muted"
+        android:textSize="12sp" />
+
+</LinearLayout>
