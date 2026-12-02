@@ -6,6 +6,10 @@
         android:imeSubtypeMode="keyboard"
         android:label="Tastatură D&amp;Ted (Română)" />
     <subtype
+        android:imeSubtypeLocale="fr_FR"
+        android:imeSubtypeMode="keyboard"
+        android:label="Clavier D&amp;Ted (Français)" />
+    <subtype
         android:imeSubtypeLocale="en_US"
         android:imeSubtypeMode="keyboard"
         android:label="D&amp;Ted Keyboard (English)" />

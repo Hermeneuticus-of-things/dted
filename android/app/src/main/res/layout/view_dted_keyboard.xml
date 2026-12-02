@@ -10,7 +10,7 @@
     android:paddingEnd="4dp"
     android:paddingBottom="8dp">
 
-    <!-- Bara de stare / revizuire text dictat (DEASUPRA, ca tastele să nu sară!) -->
+    <!-- Bara de stare dictare (DEASUPRA, ca tastele să nu sară!) -->
     <LinearLayout
         android:id="@+id/reviewBar"
         android:layout_width="match_parent"
@@ -31,36 +31,9 @@
             android:maxLines="2"
             android:textColor="@color/dted_text"
             android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/btnReviewInsert"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_key_accent"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="Inserează"
-            android:textColor="@color/dted_on_accent"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/btnReviewClear"
-            android:layout_width="28dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="✕"
-            android:textColor="@color/dted_muted"
-            android:textSize="12sp"
-            android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Bara Compactă de Dictare (vizibilă când tastatura e pliată — lasă 90% din WhatsApp/Telegram vizibil!) -->
+    <!-- Bara Compactă de Dictare (~52 dp — lasă 90% din WhatsApp/Telegram vizibil!) -->
     <LinearLayout
         android:id="@+id/compactVoiceBar"
         android:layout_width="match_parent"
@@ -129,14 +102,64 @@
             android:textSize="15sp" />
     </LinearLayout>
 
-    <!-- Container Tastatură Completă (se ascunde instant în Modul Compact!) -->
+    <!-- Container Tastatură Completă (suportă One-Handed prin layout_gravity / lățime!) -->
     <LinearLayout
         android:id="@+id/fullKeyboardContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Bara superioară minimalistă stil SwiftKey (36 dp: RO/EN, unelte discrete, ⚙ Setări, 🎤 mic în dreapta) -->
+        <!-- Bara de 3 predicții / sugestii locale (apare automat când tastezi/glisezi) -->
+        <LinearLayout
+            android:id="@+id/suggestionsBar"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginBottom="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/sug1"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/sug2"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sug3"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Bara superioară minimalistă stil SwiftKey (36 dp: RO/FR/EN, Emoji, Clipboard, Cursor, NumPad, Setări, 🎤 mic) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"
@@ -147,43 +170,64 @@
 
             <TextView
                 android:id="@+id/keyLang"
-                android:layout_width="38dp"
+                android:layout_width="36dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="RO"
                 android:textColor="@color/dted_text"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/keyPaste"
-                android:layout_width="36dp"
+                android:id="@+id/keyEmojiPanel"
+                android:layout_width="34dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="😊"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/keyClipboardPanel"
+                android:layout_width="34dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="📋"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/keyCursorPanel"
+                android:layout_width="34dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="↔"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp" />
 
             <TextView
-                android:id="@+id/keyCopy"
-                android:layout_width="36dp"
+                android:id="@+id/keyNumpadToggle"
+                android:layout_width="34dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
-                android:text="✂"
+                android:text="#"
                 android:textColor="@color/dted_text"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/keyUndoPhrase"
-                android:layout_width="36dp"
+                android:layout_width="34dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="↶"
@@ -192,99 +236,118 @@
 
             <TextView
                 android:id="@+id/keySettings"
-                android:layout_width="36dp"
+                android:layout_width="34dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="⚙"
-                android:textColor="@color/dted_text"
-                android:textSize="15sp" />
-
-            <TextView
-                android:id="@+id/keyCollapseCompact"
-                android:layout_width="34dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_key_action"
-                android:gravity="center"
-                android:text="▾"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/keySwitchIme"
-                android:layout_width="34dp"
+                android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="🌐"
                 android:textColor="@color/dted_text"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
             <View
                 android:layout_width="0dp"
                 android:layout_height="1dp"
                 android:layout_weight="1" />
 
-            <!-- Buton mic, discret de dictare locală în dreapta (exact ca la SwiftKey) -->
+            <!-- Buton mic, discret de dictare locală în dreapta -->
             <TextView
                 android:id="@+id/keyDtedMic"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
-                android:minWidth="42dp"
+                android:minWidth="40dp"
                 android:background="@drawable/bg_key_accent"
                 android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
                 android:text="🎤"
                 android:textColor="@color/dted_on_accent"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Rând opțional permanent de cifre (1-0), activabil din Setări -->
+        <!-- Panou auxiliar dinamic (Clipboard / Emoji / Cursor & Resize / NumPad) -->
         <LinearLayout
-            android:id="@+id/rowNumbers"
+            android:id="@+id/auxPanel"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical"
             android:visibility="gone" />
 
-        <!-- Rând dedicat diacritice românești -->
-        <LinearLayout
-            android:id="@+id/rowDiacritics"
+        <!-- Zona grilei de taste + strat vectorial GlideOverlayView -->
+        <FrameLayout
+            android:id="@+id/lettersFrame"
             android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal" />
+            android:layout_height="wrap_content">
 
-        <!-- Rândul 1 (QWERTYUIOP / 1234567890) -->
-        <LinearLayout
-            android:id="@+id/row1"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal" />
+            <LinearLayout
+                android:id="@+id/lettersArea"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-        <!-- Rândul 2 (ASDFGHJKL) -->
-        <LinearLayout
-            android:id="@+id/row2"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp" />
+                <!-- Rând opțional permanent de cifre (1-0) -->
+                <LinearLayout
+                    android:id="@+id/rowNumbers"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="2dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone" />
 
-        <!-- Rândul 3 (Shift + ZXCVBNM + Backspace) -->
-        <LinearLayout
-            android:id="@+id/row3"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal" />
+                <!-- Rând dedicat diacritice (RO / FR) -->
+                <LinearLayout
+                    android:id="@+id/rowDiacritics"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="2dp"
+                    android:orientation="horizontal" />
+
+                <!-- Rândul 1 -->
+                <LinearLayout
+                    android:id="@+id/row1"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal" />
+
+                <!-- Rândul 2 -->
+                <LinearLayout
+                    android:id="@+id/row2"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp" />
+
+                <!-- Rândul 3 (Shift + taste + Backspace) -->
+                <LinearLayout
+                    android:id="@+id/row3"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal" />
+            </LinearLayout>
+
+            <com.dted.android.GlideOverlayView
+                android:id="@+id/glideOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clickable="false"
+                android:focusable="false" />
+        </FrameLayout>
 
         <!-- Rândul 4 (123 + , + Spațiu cu swipe cursor + . + Enter) -->
         <LinearLayout

@@ -20,38 +20,45 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
- * Tastatură completă Android (InputMethodService) cu motor D&Ted 100% LOCAL (Parakeet TDT v3 / Whisper ONNX).
- *
- * - ZERO Google (fără SpeechRecognizer, fără Google Play Services, fără servere).
- * - Mod Dual inteligent: Tastatură completă (QWERTY + diacritice + swipe cursor pe Space + long-press)
- *   SAU Bară Compactă de Dictare (~52 dp) care lasă 90% din WhatsApp / Telegram / Note vizibil!
- * - Scrie DIRECT în câmpul de mesaj al oricărei aplicații prin InputConnection nativ.
- * - Blochează automat dictarea vocală în câmpuri de parolă / PIN.
+ * Tastatură completă Android (InputMethodService) D&Ted — Nivelul 1, 2 și 3:
+ * - Dictare 100% locală, 0% Google (Whisper Turbo RO strict / Parakeet TDT v3 / Whisper Base).
+ * - Multilingv RO / FR / EN + layout-uri QWERTY / AZERTY / QWERTZ / Colemak / Dvorak.
+ * - Predicții locale (top 3), autocorectare cu Undo, Glide Typing 100% local cu traseu vectorial.
+ * - Clipboard local cu istoric & fixare (pin) + Text Shortcuts (șabloane).
+ * - Panouri Emoji, NumPad separat, Cursor/Editare, One-Handed, Split, Vector Resizable, Incognito.
  */
 class DtedInputMethodService : InputMethodService() {
+
+    private enum class AuxPanelType { NONE, EMOJI, CLIPBOARD, CURSOR, NUMPAD }
 
     private val state = KeyboardState()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: LocalWhisperEngine? = null
 
     private var rootView: View? = null
-    private var fullKeyboardContainer: View? = null
+    private var fullKeyboardContainer: LinearLayout? = null
     private var compactVoiceBar: View? = null
     private var btnCompactMic: TextView? = null
     private var btnCompactSend: TextView? = null
+
+    private var suggestionsBar: View? = null
+    private var sugViews: List<TextView> = emptyList()
+    private var auxPanel: LinearLayout? = null
+    private var lettersFrame: View? = null
+    private var glideOverlay: GlideOverlayView? = null
 
     private var keyDtedMic: TextView? = null
     private var keyLang: TextView? = null
     private var keySpace: TextView? = null
     private var reviewBar: View? = null
     private var txtReviewStatus: TextView? = null
-    private var btnReviewInsert: TextView? = null
-    private var btnReviewClear: TextView? = null
     private var keyMode: TextView? = null
     private var keyEnter: TextView? = null
     private var rowNumbers: LinearLayout? = null
@@ -59,10 +66,18 @@ class DtedInputMethodService : InputMethodService() {
     private var row1: LinearLayout? = null
     private var row2: LinearLayout? = null
     private var row3: LinearLayout? = null
+    private var row4: LinearLayout? = null
 
+    private var activeAuxPanel: AuxPanelType = AuxPanelType.NONE
+    private var emojiCategoryIndex: Int = 0
     private var isPasswordField: Boolean = false
-    private var pendingReviewText: String = ""
     private var lastCommittedPhrase: String = ""
+    private var lastAutoCorrection: Pair<String, String>? = null // original -> corrected (for Backspace Undo)
+
+    // Glide Typing state
+    private val glidePoints = mutableListOf<GlideTypingEngine.Point>()
+    private val keyCenterMap = mutableMapOf<Char, GlideTypingEngine.Point>()
+    private var isGliding: Boolean = false
 
     private val backspaceRepeater = object : Runnable {
         override fun run() {
@@ -73,36 +88,31 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        state.reviewBeforeInsert = DtedPrefs.isReviewMode(this)
-
         engine = LocalWhisperEngine(
             context = this,
             onPartial = { partial ->
-                if (partial.isNotEmpty()) {
-                    showStatusBar(partial, showInsertActions = false)
-                }
+                if (partial.isNotEmpty()) showStatusBar(partial)
             },
             onFinal = { raw ->
                 if (RomanianTextProcessor.isUndoCommand(raw)) {
                     undoLastPhrase()
-                    showStatusBar("Ultima frază a fost ștearsă.", showInsertActions = false)
+                    showStatusBar("Ultima frază a fost ștearsă.")
                     scheduleHideStatusIfIdle()
                     return@LocalWhisperEngine
                 }
                 val cleaned = RomanianTextProcessor.processDictatedChunk(raw, DtedPrefs.getTerms(this))
                 if (cleaned.isNotEmpty()) {
-                    // Scrie ÎNTOTDEAUNA direct în câmpul aplicației active (SMS, WhatsApp, Telegram, Note etc.)
                     commitDictatedText(cleaned)
                 }
             },
             onStatus = { status ->
-                if (pendingReviewText.isEmpty()) {
-                    val listening = engine?.isListening == true
-                    if (listening || status.startsWith("Transcriu") || status.startsWith("Descarcă") || status.startsWith("Eroare") || status.startsWith("Microfonul")) {
-                        showStatusBar(status, showInsertActions = false)
-                    } else {
-                        hideStatusBar()
-                    }
+                val listening = engine?.isListening == true
+                if (listening || status.startsWith("Transcriu") || status.startsWith("Descarcă") ||
+                    status.startsWith("Eroare") || status.startsWith("Microfonul")
+                ) {
+                    showStatusBar(status)
+                } else {
+                    hideStatusBar()
                 }
             },
             onStateChanged = { active ->
@@ -130,13 +140,28 @@ class DtedInputMethodService : InputMethodService() {
         btnCompactMic = view.findViewById(R.id.btnCompactMic)
         btnCompactSend = view.findViewById(R.id.btnCompactSend)
 
+        suggestionsBar = view.findViewById(R.id.suggestionsBar)
+        sugViews = listOf(
+            view.findViewById(R.id.sug1),
+            view.findViewById(R.id.sug2),
+            view.findViewById(R.id.sug3),
+        )
+        for (sv in sugViews) {
+            sv.setOnClickListener {
+                val word = sv.text.toString()
+                if (word.isNotBlank()) applySuggestion(word)
+            }
+        }
+
+        auxPanel = view.findViewById(R.id.auxPanel)
+        lettersFrame = view.findViewById(R.id.lettersFrame)
+        glideOverlay = view.findViewById(R.id.glideOverlay)
+
         keyDtedMic = view.findViewById(R.id.keyDtedMic)
         keyLang = view.findViewById(R.id.keyLang)
         keySpace = view.findViewById(R.id.keySpace)
         reviewBar = view.findViewById(R.id.reviewBar)
         txtReviewStatus = view.findViewById(R.id.txtReviewStatus)
-        btnReviewInsert = view.findViewById(R.id.btnReviewInsert)
-        btnReviewClear = view.findViewById(R.id.btnReviewClear)
         keyMode = view.findViewById(R.id.keyMode)
         keyEnter = view.findViewById(R.id.keyEnter)
         rowNumbers = view.findViewById(R.id.rowNumbers)
@@ -144,8 +169,9 @@ class DtedInputMethodService : InputMethodService() {
         row1 = view.findViewById(R.id.row1)
         row2 = view.findViewById(R.id.row2)
         row3 = view.findViewById(R.id.row3)
+        row4 = view.findViewById(R.id.row4)
 
-        // Bara compactă de dictare (lasă 90% din Telegram/WhatsApp vizibil)
+        // Bara compactă
         btnCompactMic?.setOnClickListener { onDtedMicTapped() }
         view.findViewById<TextView>(R.id.btnCompactExpand).setOnClickListener {
             state.compactVoiceMode = false
@@ -155,47 +181,38 @@ class DtedInputMethodService : InputMethodService() {
         btnCompactSend?.setOnClickListener { handleEnter() }
         view.findViewById<TextView>(R.id.btnCompactSwitchIme).setOnClickListener { showImePicker() }
 
-        // Bara tastaturii complete (stil SwiftKey: minimalistă, cu ⚙ Setări și 🎤 mic)
+        // Bara minimalistă stil SwiftKey
         keyDtedMic?.setOnClickListener { onDtedMicTapped() }
         view.findViewById<TextView>(R.id.keySettings).setOnClickListener { openSettingsFromIme() }
-        view.findViewById<TextView>(R.id.keyCollapseCompact).setOnClickListener {
-            state.compactVoiceMode = true
-            updateCompactModeVisibility()
-        }
+        view.findViewById<TextView>(R.id.keyUndoPhrase).setOnClickListener { undoLastPhrase() }
+        view.findViewById<TextView>(R.id.keySwitchIme).setOnClickListener { showImePicker() }
 
         keyLang?.setOnClickListener {
-            val lang = state.toggleLanguage()
+            val lang = state.cycleLanguage()
             DtedPrefs.setKeyboardLanguage(this, lang.code)
             LocalWhisperEngine.SharedRecognizer.release()
             updateLanguageUi()
-            rebuildKeys()
+            scheduleRebuildKeys()
         }
-
-        view.findViewById<TextView>(R.id.keyCopy).setOnClickListener { copyActiveOrLastText() }
-        view.findViewById<TextView>(R.id.keyPaste).setOnClickListener { pasteClipboard() }
-        view.findViewById<TextView>(R.id.keyUndoPhrase).setOnClickListener { undoLastPhrase() }
-        val switchImeView = view.findViewById<TextView>(R.id.keySwitchIme)
-        switchImeView.setOnClickListener { showImePicker() }
-        switchImeView.setOnLongClickListener {
-            openSettingsFromIme()
-            true
+        view.findViewById<TextView>(R.id.keyEmojiPanel).setOnClickListener {
+            toggleAuxPanel(AuxPanelType.EMOJI)
         }
-
-        btnReviewInsert?.setOnClickListener {
-            if (pendingReviewText.isNotEmpty()) {
-                commitDictatedText(pendingReviewText)
-                pendingReviewText = ""
-                hideStatusBar()
-            }
+        view.findViewById<TextView>(R.id.keyClipboardPanel).setOnClickListener {
+            syncSystemClipboardToStore()
+            toggleAuxPanel(AuxPanelType.CLIPBOARD)
         }
-        btnReviewClear?.setOnClickListener {
-            pendingReviewText = ""
-            hideStatusBar()
+        view.findViewById<TextView>(R.id.keyCursorPanel).setOnClickListener {
+            toggleAuxPanel(AuxPanelType.CURSOR)
+        }
+        view.findViewById<TextView>(R.id.keyNumpadToggle).setOnClickListener {
+            toggleAuxPanel(AuxPanelType.NUMPAD)
         }
 
         keyMode?.setOnClickListener {
+            activeAuxPanel = AuxPanelType.NONE
             state.toggleMode()
-            rebuildKeys()
+            updateAuxPanelVisibility()
+            scheduleRebuildKeys()
         }
 
         view.findViewById<TextView>(R.id.keyComma).setOnClickListener {
@@ -207,7 +224,7 @@ class DtedInputMethodService : InputMethodService() {
             commitChar(".")
         }
 
-        // Tasta Space cu swipe stânga/dreapta pentru mutarea cursorului + dublu-spațiu -> ". "
+        // Tasta Space cu swipe stânga/dreapta pentru cursor + dublu-spațiu -> ". " + autocorectare + șabloane
         val spaceKey = view.findViewById<TextView>(R.id.keySpace)
         var spaceStartX = 0f
         var spaceMovedCursor = false
@@ -222,8 +239,7 @@ class DtedInputMethodService : InputMethodService() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - spaceStartX
                     if (abs(dx) >= stepPx) {
-                        val keyCode = if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
-                        sendDownUpKeyEvents(keyCode)
+                        sendDownUpKeyEvents(if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
                         spaceStartX = event.x
                         spaceMovedCursor = true
                     }
@@ -245,11 +261,7 @@ class DtedInputMethodService : InputMethodService() {
             handleEnter()
         }
 
-        state.language = if (DtedPrefs.getKeyboardLanguage(this) == "en") {
-            KeyboardState.Language.EN
-        } else {
-            KeyboardState.Language.RO
-        }
+        syncPreferencesToState()
         updateLanguageUi()
         updateCompactModeVisibility()
         updateMicVisual(engine?.isListening == true, 0)
@@ -259,23 +271,21 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        state.reviewBeforeInsert = DtedPrefs.isReviewMode(this)
-        state.language = if (DtedPrefs.getKeyboardLanguage(this) == "en") {
-            KeyboardState.Language.EN
-        } else {
-            KeyboardState.Language.RO
-        }
+        syncPreferencesToState()
         isPasswordField = KeyboardState.isPasswordInputType(info?.inputType ?: 0)
         if (isPasswordField) {
             state.compactVoiceMode = false
+            activeAuxPanel = AuxPanelType.NONE
             if (engine?.isListening == true) engine?.stop()
         }
         updateLanguageUi()
         updateCompactModeVisibility()
-        updateEnterLabel(info)
+        updateAuxPanelVisibility()
+        updateEnterLabel()
         updateAutoShift()
-        rebuildKeys()
+        scheduleRebuildKeys()
         updateMicVisual(engine?.isListening == true, 0)
+        updateSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -286,17 +296,342 @@ class DtedInputMethodService : InputMethodService() {
         super.onFinishInputView(finishingInput)
     }
 
+    private fun syncPreferencesToState() {
+        state.language = when (DtedPrefs.getKeyboardLanguage(this)) {
+            "fr" -> KeyboardState.Language.FR
+            "en" -> KeyboardState.Language.EN
+            else -> KeyboardState.Language.RO
+        }
+        state.layoutType = DtedPrefs.getLayoutType(this)
+        state.viewMode = DtedPrefs.getViewMode(this)
+        applyViewModeAndScale()
+    }
+
+    private fun applyViewModeAndScale() {
+        val container = fullKeyboardContainer ?: return
+        val lp = (container.layoutParams as? LinearLayout.LayoutParams) ?: return
+        val screenW = resources.displayMetrics.widthPixels
+        when (state.viewMode) {
+            KeyboardState.ViewMode.ONE_HANDED_LEFT -> {
+                lp.width = (screenW * 0.82f).toInt()
+                lp.gravity = Gravity.START
+            }
+            KeyboardState.ViewMode.ONE_HANDED_RIGHT -> {
+                lp.width = (screenW * 0.82f).toInt()
+                lp.gravity = Gravity.END
+            }
+            else -> {
+                lp.width = LinearLayout.LayoutParams.MATCH_PARENT
+                lp.gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
+        container.layoutParams = lp
+
+        val scale = DtedPrefs.getScalePercent(this) / 100f
+        val mainRowH = dp((44 * scale).toInt().coerceIn(34, 62))
+        val subRowH = dp((34 * scale).toInt().coerceIn(26, 48))
+        listOf(row1, row2, row3, row4).forEach { r ->
+            r?.layoutParams = r?.layoutParams?.apply { height = mainRowH }
+        }
+        listOf(rowNumbers, rowDiacritics).forEach { r ->
+            r?.layoutParams = r?.layoutParams?.apply { height = subRowH }
+        }
+    }
+
+    private fun toggleAuxPanel(type: AuxPanelType) {
+        if (isPasswordField && type == AuxPanelType.CLIPBOARD) return
+        activeAuxPanel = if (activeAuxPanel == type) AuxPanelType.NONE else type
+        updateAuxPanelVisibility()
+    }
+
+    private fun updateAuxPanelVisibility() {
+        val panel = auxPanel ?: return
+        if (activeAuxPanel == AuxPanelType.NONE) {
+            panel.visibility = View.GONE
+            lettersFrame?.visibility = View.VISIBLE
+            return
+        }
+        lettersFrame?.visibility = View.GONE
+        panel.visibility = View.VISIBLE
+        panel.removeAllViews()
+        when (activeAuxPanel) {
+            AuxPanelType.EMOJI -> buildEmojiPanel(panel)
+            AuxPanelType.CLIPBOARD -> buildClipboardPanel(panel)
+            AuxPanelType.CURSOR -> buildCursorAndResizePanel(panel)
+            AuxPanelType.NUMPAD -> buildNumpadPanel(panel)
+            AuxPanelType.NONE -> {}
+        }
+    }
+
+    private fun buildEmojiPanel(panel: LinearLayout) {
+        val cats = state.emojiCategories()
+        val catRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        cats.forEachIndexed { idx, (icon, _) ->
+            catRow.addView(
+                makeKeyView(icon, 1f, isAction = true, highlighted = idx == emojiCategoryIndex, textSp = 16f) {
+                    emojiCategoryIndex = idx
+                    updateAuxPanelVisibility()
+                },
+            )
+        }
+        catRow.addView(
+            makeKeyView("ABC", 1.2f, isAction = true, textSp = 12f) {
+                activeAuxPanel = AuxPanelType.NONE
+                updateAuxPanelVisibility()
+            },
+        )
+        panel.addView(catRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)))
+
+        val emojis = cats[emojiCategoryIndex.coerceIn(0, cats.lastIndex)].second
+        for (chunk in emojis.chunked(8)) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (e in chunk) {
+                r.addView(makeKeyView(e, 1f, isAction = false, textSp = 20f) { commitChar(e) })
+            }
+            panel.addView(r, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
+        }
+    }
+
+    private fun buildClipboardPanel(panel: LinearLayout) {
+        val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        topRow.addView(
+            makeKeyView("Lipește curent", 2f, isAction = true, highlighted = true, textSp = 12f) {
+                pasteClipboard()
+            },
+        )
+        topRow.addView(
+            makeKeyView("Curăță istoric", 1.5f, isAction = true, textSp = 11f) {
+                ClipboardStore.clearUnpinned(this)
+                updateAuxPanelVisibility()
+            },
+        )
+        topRow.addView(
+            makeKeyView("ABC", 1f, isAction = true, textSp = 12f) {
+                activeAuxPanel = AuxPanelType.NONE
+                updateAuxPanelVisibility()
+            },
+        )
+        panel.addView(topRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)))
+
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val items = ClipboardStore.getItems(this)
+        if (items.isEmpty()) {
+            list.addView(
+                TextView(this).apply {
+                    text = "Istoricul clipboard este gol (100% local)."
+                    setTextColor(ContextCompat.getColor(context, R.color.dted_muted))
+                    setPadding(dp(8), dp(12), dp(8), dp(12))
+                },
+            )
+        } else {
+            for (item in items.take(12)) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                val label = (if (item.pinned) "📌 " else "") + item.text.replace('\n', ' ').take(60)
+                row.addView(
+                    makeKeyView(label, 5f, isAction = false, textSp = 12f) {
+                        currentInputConnection?.commitText(item.text, 1)
+                        activeAuxPanel = AuxPanelType.NONE
+                        updateAuxPanelVisibility()
+                    },
+                )
+                row.addView(
+                    makeKeyView(if (item.pinned) "★" else "☆", 0.9f, isAction = true, textSp = 14f) {
+                        ClipboardStore.togglePin(this, item.text)
+                        updateAuxPanelVisibility()
+                    },
+                )
+                row.addView(
+                    makeKeyView("✕", 0.8f, isAction = true, textSp = 12f) {
+                        ClipboardStore.deleteItem(this, item.text)
+                        updateAuxPanelVisibility()
+                    },
+                )
+                list.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)))
+            }
+        }
+        scroll.addView(list)
+        panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(145)))
+    }
+
+    private fun buildCursorAndResizePanel(panel: LinearLayout) {
+        val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        r1.addView(makeKeyView("←", 1f, true) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT) })
+        r1.addView(makeKeyView("↑", 1f, true) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_UP) })
+        r1.addView(makeKeyView("↓", 1f, true) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_DOWN) })
+        r1.addView(makeKeyView("→", 1f, true) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT) })
+        r1.addView(makeKeyView("ABC", 1.1f, true, highlighted = true, textSp = 12f) {
+            activeAuxPanel = AuxPanelType.NONE
+            updateAuxPanelVisibility()
+        })
+        panel.addView(r1, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)))
+
+        val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        r2.addView(makeKeyView("Select. tot", 1.3f, false, textSp = 11f) {
+            currentInputConnection?.performContextMenuAction(android.R.id.selectAll)
+        })
+        r2.addView(makeKeyView("Copiază", 1.1f, false, textSp = 11f) { copyActiveOrLastText() })
+        r2.addView(makeKeyView("Taie", 0.9f, false, textSp = 11f) {
+            currentInputConnection?.performContextMenuAction(android.R.id.cut)
+        })
+        r2.addView(makeKeyView("Lipește", 1.1f, false, textSp = 11f) { pasteClipboard() })
+        r2.addView(makeKeyView("Editor", 1f, true, textSp = 11f) { openEditorFromIme() })
+        panel.addView(r2, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)))
+
+        // Rând Vector Resize (mărește / micșorează tastatura + mod O mână / Split / Complet + Incognito)
+        val pct = DtedPrefs.getScalePercent(this)
+        val r3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        r3.addView(makeKeyView("A−", 1f, true, textSp = 13f) {
+            DtedPrefs.setScalePercent(this, pct - 5)
+            applyViewModeAndScale()
+            updateAuxPanelVisibility()
+        })
+        r3.addView(makeKeyView("$pct%", 1f, false, textSp = 12f) {
+            DtedPrefs.setScalePercent(this, 100)
+            applyViewModeAndScale()
+            updateAuxPanelVisibility()
+        })
+        r3.addView(makeKeyView("A+", 1f, true, textSp = 13f) {
+            DtedPrefs.setScalePercent(this, pct + 5)
+            applyViewModeAndScale()
+            updateAuxPanelVisibility()
+        })
+        r3.addView(makeKeyView(state.viewMode.label.take(10), 1.6f, true, textSp = 11f) {
+            val all = KeyboardState.ViewMode.entries
+            val next = all[(all.indexOf(state.viewMode) + 1) % all.size]
+            state.viewMode = next
+            DtedPrefs.setViewMode(this, next)
+            applyViewModeAndScale()
+            scheduleRebuildKeys()
+            updateAuxPanelVisibility()
+        })
+        val incog = DtedPrefs.isIncognito(this)
+        r3.addView(makeKeyView(if (incog) "🕵 ON" else "🕵", 1f, true, highlighted = incog, textSp = 12f) {
+            DtedPrefs.setIncognito(this, !incog)
+            updateAuxPanelVisibility()
+            updateSuggestions()
+        })
+        panel.addView(r3, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)))
+    }
+
+    private fun buildNumpadPanel(panel: LinearLayout) {
+        for (row in state.numpadRows()) {
+            val lr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (ch in row) {
+                lr.addView(makeKeyView(ch, 1f, isAction = ch in "+-*/.,", textSp = 18f) { commitChar(ch) })
+            }
+            panel.addView(lr, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
+        }
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        bottom.addView(makeKeyView("ABC", 1.5f, true, highlighted = true, textSp = 13f) {
+            activeAuxPanel = AuxPanelType.NONE
+            updateAuxPanelVisibility()
+        })
+        bottom.addView(makeKeyView("=", 1f, true, textSp = 16f) { commitChar("=") })
+        bottom.addView(makeKeyView("⌫", 1.5f, true, textSp = 17f) { deleteOneChar() })
+        panel.addView(bottom, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)))
+    }
+
     private fun handleSpaceTap() {
         val ic = currentInputConnection ?: return
-        val before = ic.getTextBeforeCursor(4, 0)
+        val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        val lastWord = extractCurrentWord(before)
+
+        if (lastWord.isNotEmpty()) {
+            // 1. Extindere șablon / Text Shortcut (ex. "adr" -> "Str. ...")
+            val shortcut = ClipboardStore.expandShortcut(ClipboardStore.getShortcuts(this), lastWord)
+            if (shortcut != null) {
+                ic.deleteSurroundingText(lastWord.length, 0)
+                ic.commitText("$shortcut ", 1)
+                updateAutoShift()
+                updateSuggestions()
+                return
+            }
+
+            // 2. Autocorectare locală (cu posibilitate de Undo la Backspace)
+            if (!isPasswordField && DtedPrefs.isAutoCorrectEnabled(this)) {
+                val learned = LocalDictionary.getLearnedWords(this)
+                val correction = LocalDictionary.bestAutoCorrection(lastWord, state.language, learned)
+                if (correction != null && correction != lastWord) {
+                    ic.deleteSurroundingText(lastWord.length, 0)
+                    ic.commitText("$correction ", 1)
+                    lastAutoCorrection = lastWord to "$correction "
+                    updateAutoShift()
+                    updateSuggestions()
+                    return
+                }
+            }
+
+            // 3. Învățare locală (respectă Incognito și parole)
+            if (!isPasswordField) {
+                LocalDictionary.learnWord(this, lastWord)
+            }
+        }
+
+        lastAutoCorrection = null
         if (state.registerSpaceTap(before)) {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
             updateAutoShift()
-            rebuildKeys()
+            scheduleRebuildKeys()
         } else {
             commitChar(" ")
         }
+        updateSuggestions()
+    }
+
+    private fun extractCurrentWord(textBefore: String): String {
+        if (textBefore.isEmpty()) return ""
+        val idx = textBefore.indexOfLast { !it.isLetter() && it != '\'' && it != '-' }
+        return if (idx < 0) textBefore else textBefore.substring(idx + 1)
+    }
+
+    private fun updateSuggestions() {
+        val bar = suggestionsBar ?: return
+        if (isPasswordField || DtedPrefs.isIncognito(this) || state.compactVoiceMode || activeAuxPanel != AuxPanelType.NONE) {
+            bar.visibility = View.GONE
+            return
+        }
+        val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        val word = extractCurrentWord(before)
+        if (word.isEmpty()) {
+            bar.visibility = View.GONE
+            return
+        }
+        val suggestions = LocalDictionary.suggest(
+            prefix = word,
+            lang = state.language,
+            learned = LocalDictionary.getLearnedWords(this),
+            customTermsCsv = DtedPrefs.getTerms(this),
+            limit = 3,
+        )
+        if (suggestions.isEmpty()) {
+            bar.visibility = View.GONE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        for (i in sugViews.indices) {
+            val text = suggestions.getOrNull(i).orEmpty()
+            sugViews[i].text = text
+            sugViews[i].visibility = if (text.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+        }
+    }
+
+    private fun applySuggestion(word: String) {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        val current = extractCurrentWord(before)
+        if (current.isNotEmpty()) {
+            ic.deleteSurroundingText(current.length, 0)
+        }
+        ic.commitText("$word ", 1)
+        if (!isPasswordField) LocalDictionary.learnWord(this, word)
+        updateAutoShift()
+        scheduleRebuildKeys()
+        updateSuggestions()
     }
 
     private fun showImePicker() {
@@ -305,15 +640,16 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun openSettingsFromIme() {
-        val intent = Intent(this, SettingsActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        startActivity(intent)
+        startActivity(Intent(this, SettingsActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+    }
+
+    private fun openEditorFromIme() {
+        startActivity(Intent(this, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
     }
 
     private fun onDtedMicTapped() {
         if (isPasswordField) {
-            showStatusBar("Câmp de parolă — dictarea vocală este dezactivată.", showInsertActions = false)
+            showStatusBar("Câmp de parolă — dictarea vocală este dezactivată.")
             scheduleHideStatusIfIdle()
             return
         }
@@ -322,15 +658,11 @@ class DtedInputMethodService : InputMethodService() {
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            showStatusBar("Deschide D&Ted și acordă permisiunea de microfon.", showInsertActions = false)
+            showStatusBar("Deschide D&Ted și acordă permisiunea de microfon.")
             return
         }
         val e = engine ?: return
-        if (e.isListening) {
-            e.stop()
-        } else {
-            e.start()
-        }
+        if (e.isListening) e.stop() else e.start()
     }
 
     private fun commitDictatedText(chunk: String) {
@@ -341,7 +673,7 @@ class DtedInputMethodService : InputMethodService() {
             if (!typed) {
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("D&Ted", chunk))
-                showStatusBar("Copiat (câmp inactiv): $chunk", showInsertActions = false)
+                showStatusBar("Copiat (câmp inactiv): $chunk")
                 scheduleHideStatusIfIdle()
             }
             return
@@ -363,6 +695,7 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun commitChar(ch: String) {
         val ic = currentInputConnection ?: return
+        lastAutoCorrection = null
         ic.commitText(ch, 1)
         if (ch == " " || ch == ".") {
             updateAutoShift()
@@ -370,10 +703,26 @@ class DtedInputMethodService : InputMethodService() {
             state.consumeCharacterTyped()
         }
         scheduleRebuildKeys()
+        updateSuggestions()
     }
 
     private fun deleteOneChar() {
         val ic = currentInputConnection ?: return
+        // Undo automat al ultimei autocorecții la primul Backspace!
+        val undoPair = lastAutoCorrection
+        if (undoPair != null) {
+            val (orig, corrected) = undoPair
+            val before = ic.getTextBeforeCursor(corrected.length, 0)?.toString().orEmpty()
+            if (before == corrected) {
+                ic.deleteSurroundingText(corrected.length, 0)
+                ic.commitText(orig, 1)
+                lastAutoCorrection = null
+                updateSuggestions()
+                return
+            }
+            lastAutoCorrection = null
+        }
+
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
             ic.commitText("", 1)
@@ -381,6 +730,7 @@ class DtedInputMethodService : InputMethodService() {
             ic.deleteSurroundingText(1, 0)
         }
         updateAutoShift()
+        updateSuggestions()
     }
 
     private fun handleEnter() {
@@ -400,7 +750,17 @@ class DtedInputMethodService : InputMethodService() {
         } else {
             ic.commitText("\n", 1)
             updateAutoShift()
-            rebuildKeys()
+            scheduleRebuildKeys()
+        }
+        updateSuggestions()
+    }
+
+    private fun syncSystemClipboardToStore() {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip ?: return
+        if (clip.itemCount > 0) {
+            val txt = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+            if (txt.isNotBlank()) ClipboardStore.recordClip(this, txt)
         }
     }
 
@@ -409,7 +769,6 @@ class DtedInputMethodService : InputMethodService() {
         val selected = ic?.getSelectedText(0)?.toString().orEmpty()
         val textToCopy = when {
             selected.isNotBlank() -> selected
-            pendingReviewText.isNotBlank() -> pendingReviewText
             lastCommittedPhrase.isNotBlank() -> lastCommittedPhrase.trim()
             else -> {
                 val before = ic?.getTextBeforeCursor(1000, 0)?.toString().orEmpty()
@@ -418,13 +777,14 @@ class DtedInputMethodService : InputMethodService() {
             }
         }
         if (textToCopy.isBlank()) {
-            showStatusBar("Nimic de copiat.", showInsertActions = false)
+            showStatusBar("Nimic de copiat.")
             scheduleHideStatusIfIdle()
             return
         }
         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("D&Ted", textToCopy))
-        showStatusBar("Copiat în clipboard (${textToCopy.length} caractere).", showInsertActions = false)
+        ClipboardStore.recordClip(this, textToCopy)
+        showStatusBar("Copiat (${textToCopy.length} caractere).")
         scheduleHideStatusIfIdle()
     }
 
@@ -432,7 +792,7 @@ class DtedInputMethodService : InputMethodService() {
         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         val clip = cm.primaryClip
         if (clip == null || clip.itemCount == 0) {
-            showStatusBar("Clipboard-ul este gol.", showInsertActions = false)
+            showStatusBar("Clipboard-ul este gol.")
             scheduleHideStatusIfIdle()
             return
         }
@@ -444,11 +804,6 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun undoLastPhrase() {
-        if (pendingReviewText.isNotEmpty()) {
-            pendingReviewText = ""
-            hideStatusBar()
-            return
-        }
         val ic = currentInputConnection ?: return
         if (lastCommittedPhrase.isNotEmpty()) {
             val before = ic.getTextBeforeCursor(lastCommittedPhrase.length, 0)?.toString().orEmpty()
@@ -476,10 +831,10 @@ class DtedInputMethodService : InputMethodService() {
         val compact = state.compactVoiceMode && !isPasswordField
         compactVoiceBar?.visibility = if (compact) View.VISIBLE else View.GONE
         fullKeyboardContainer?.visibility = if (compact) View.GONE else View.VISIBLE
+        if (compact) suggestionsBar?.visibility = View.GONE
     }
 
-    private fun updateEnterLabel(@Suppress("UNUSED_PARAMETER") info: EditorInfo?) {
-        // Enter rămâne mereu ↵ normal ca la orice tastatură obișnuită (fără buton „Trimite” special)
+    private fun updateEnterLabel() {
         keyEnter?.text = "↵"
         keyEnter?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         btnCompactSend?.text = "↵"
@@ -518,25 +873,18 @@ class DtedInputMethodService : InputMethodService() {
         }
     }
 
-    private fun showStatusBar(text: String, showInsertActions: Boolean) {
+    private fun showStatusBar(text: String) {
         reviewBar?.visibility = View.VISIBLE
         txtReviewStatus?.text = text
-        val vis = if (showInsertActions) View.VISIBLE else View.GONE
-        btnReviewInsert?.visibility = vis
-        btnReviewClear?.visibility = vis
     }
 
     private fun hideStatusBar() {
         reviewBar?.visibility = View.GONE
-        btnReviewInsert?.visibility = View.GONE
-        btnReviewClear?.visibility = View.GONE
     }
 
     private fun scheduleHideStatusIfIdle() {
         mainHandler.postDelayed({
-            if (pendingReviewText.isEmpty() && engine?.isListening != true) {
-                hideStatusBar()
-            }
+            if (engine?.isListening != true) hideStatusBar()
         }, 2000L)
     }
 
@@ -559,6 +907,11 @@ class DtedInputMethodService : InputMethodService() {
         r1.removeAllViews()
         r2.removeAllViews()
         r3.removeAllViews()
+        keyCenterMap.clear()
+
+        val scale = DtedPrefs.getScalePercent(this) / 100f
+        val keySp = (17f * scale).coerceIn(13f, 22f)
+        val isSplit = state.viewMode == KeyboardState.ViewMode.SPLIT
 
         keyMode?.text = if (state.mode == KeyboardState.Mode.LETTERS) "123" else "ABC"
 
@@ -566,7 +919,7 @@ class DtedInputMethodService : InputMethodService() {
         numRow.visibility = if (showNums) View.VISIBLE else View.GONE
         if (showNums) {
             for (d in state.numberRow()) {
-                numRow.addView(makeKeyView(d, weight = 1f, isAction = true, textSp = 14f) { commitChar(d) })
+                numRow.addView(makeKeyView(d, 1f, isAction = true, textSp = (14f * scale).coerceIn(11f, 18f)) { commitChar(d) })
             }
         }
 
@@ -574,17 +927,13 @@ class DtedInputMethodService : InputMethodService() {
         diacRow.visibility = if (showDiac) View.VISIBLE else View.GONE
         if (showDiac) {
             for (ch in state.diacriticsRow()) {
-                diacRow.addView(makeKeyView(ch, weight = 1f, isAction = true, textSp = 15f) { commitChar(ch) })
+                diacRow.addView(makeKeyView(ch, 1f, isAction = true, textSp = (15f * scale).coerceIn(12f, 19f)) { commitChar(ch) })
             }
         }
 
         val rows = state.rows()
-        for (ch in rows[0]) {
-            r1.addView(makeKeyView(ch, weight = 1f, isAction = false, longPressAlt = state.longPressAlternate(ch)) { commitChar(ch) })
-        }
-        for (ch in rows[1]) {
-            r2.addView(makeKeyView(ch, weight = 1f, isAction = false, longPressAlt = state.longPressAlternate(ch)) { commitChar(ch) })
-        }
+        addKeyRow(r1, rows[0], keySp, isSplit)
+        addKeyRow(r2, rows[1], keySp, isSplit)
 
         if (state.mode == KeyboardState.Mode.LETTERS) {
             val shiftLabel = when (state.shift) {
@@ -592,23 +941,23 @@ class DtedInputMethodService : InputMethodService() {
                 KeyboardState.ShiftState.ONCE -> "⬆"
                 KeyboardState.ShiftState.CAPS_LOCK -> "⇪"
             }
-            val shiftView = makeKeyView(
-                label = shiftLabel,
-                weight = 1.45f,
-                isAction = true,
-                highlighted = state.shift != KeyboardState.ShiftState.OFF,
-            ) {
-                state.onShiftTap()
-                rebuildKeys()
-            }
-            r3.addView(shiftView)
+            r3.addView(
+                makeKeyView(
+                    label = shiftLabel,
+                    weight = 1.45f,
+                    isAction = true,
+                    highlighted = state.shift != KeyboardState.ShiftState.OFF,
+                    textSp = keySp,
+                ) {
+                    state.onShiftTap()
+                    scheduleRebuildKeys()
+                },
+            )
         }
 
-        for (ch in rows[2]) {
-            r3.addView(makeKeyView(ch, weight = 1f, isAction = false, longPressAlt = state.longPressAlternate(ch)) { commitChar(ch) })
-        }
+        addKeyRow(r3, rows[2], keySp, isSplit)
 
-        val backspaceView = makeKeyView("⌫", weight = 1.45f, isAction = true, textSp = 17f) {}
+        val backspaceView = makeKeyView("⌫", weight = 1.45f, isAction = true, textSp = keySp) {}
         backspaceView.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -620,13 +969,130 @@ class DtedInputMethodService : InputMethodService() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     mainHandler.removeCallbacks(backspaceRepeater)
-                    rebuildKeys()
+                    scheduleRebuildKeys()
                     true
                 }
                 else -> false
             }
         }
         r3.addView(backspaceView)
+
+        // Colectăm centrele tastelor pentru Glide Typing după layout
+        lettersFrame?.post { captureKeyCenters() }
+    }
+
+    private fun addKeyRow(rowLayout: LinearLayout, keys: List<String>, textSp: Float, isSplit: Boolean) {
+        val mid = keys.size / 2
+        keys.forEachIndexed { idx, ch ->
+            if (isSplit && idx == mid) {
+                val spacer = View(this)
+                rowLayout.addView(spacer, LinearLayout.LayoutParams(dp(36), LinearLayout.LayoutParams.MATCH_PARENT))
+            }
+            val tv = makeLetterKeyView(ch, textSp, state.longPressAlternate(ch))
+            rowLayout.addView(tv)
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun makeLetterKeyView(label: String, textSp: Float, longPressAlt: String?): TextView {
+        val tv = makeKeyView(label, 1f, isAction = false, textSp = textSp, longPressAlt = longPressAlt) {
+            commitChar(label)
+        }
+        if (state.mode == KeyboardState.Mode.LETTERS && label.length == 1 && label[0].isLetter()) {
+            tv.tag = label[0].lowercaseChar()
+            // Suport fluid Glide Typing: tap scurt -> literă, glisare peste taste -> cuvânt!
+            tv.setOnTouchListener { v, event ->
+                if (!DtedPrefs.isGlideEnabled(this) || isPasswordField) return@setOnTouchListener false
+                val frame = lettersFrame ?: return@setOnTouchListener false
+                val locKey = IntArray(2)
+                val locFrame = IntArray(2)
+                v.getLocationOnScreen(locKey)
+                frame.getLocationOnScreen(locFrame)
+                val fx = (locKey[0] - locFrame[0]) + event.x
+                val fy = (locKey[1] - locFrame[1]) + event.y
+
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        glidePoints.clear()
+                        glidePoints.add(GlideTypingEngine.Point(fx, fy))
+                        isGliding = false
+                        false // permitem click/longClick normal dacă nu glisează
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val first = glidePoints.firstOrNull()
+                        if (first != null && hypot((fx - first.x).toDouble(), (fy - first.y).toDouble()) > dp(22)) {
+                            isGliding = true
+                        }
+                        if (isGliding) {
+                            glidePoints.add(GlideTypingEngine.Point(fx, fy))
+                            glideOverlay?.updateTrail(glidePoints)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (isGliding) {
+                            glideOverlay?.clearTrail()
+                            val matches = GlideTypingEngine.recognize(
+                                rawPath = glidePoints.toList(),
+                                keyCenters = keyCenterMap,
+                                lang = state.language,
+                                learned = LocalDictionary.getLearnedWords(this),
+                                limit = 3,
+                            )
+                            glidePoints.clear()
+                            isGliding = false
+                            if (matches.isNotEmpty()) {
+                                val top = if (state.isUppercase()) {
+                                    matches.first().replaceFirstChar { it.uppercase() }
+                                } else {
+                                    matches.first()
+                                }
+                                commitDictatedText(top)
+                                currentInputConnection?.commitText(" ", 1)
+                                showGlideAlternatives(matches)
+                            }
+                            true
+                        } else {
+                            glidePoints.clear()
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            }
+        }
+        return tv
+    }
+
+    private fun showGlideAlternatives(matches: List<String>) {
+        val bar = suggestionsBar ?: return
+        if (matches.size <= 1) return
+        bar.visibility = View.VISIBLE
+        for (i in sugViews.indices) {
+            val w = matches.getOrNull(i).orEmpty()
+            sugViews[i].text = w
+            sugViews[i].visibility = if (w.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+        }
+    }
+
+    private fun captureKeyCenters() {
+        val frame = lettersFrame ?: return
+        val locFrame = IntArray(2)
+        frame.getLocationOnScreen(locFrame)
+        keyCenterMap.clear()
+        for (row in listOfNotNull(row1, row2, row3)) {
+            for (i in 0 until row.childCount) {
+                val child = row.getChildAt(i)
+                val ch = child.tag as? Char ?: continue
+                val loc = IntArray(2)
+                child.getLocationOnScreen(loc)
+                val cx = (loc[0] - locFrame[0]) + child.width / 2f
+                val cy = (loc[1] - locFrame[1]) + child.height / 2f
+                keyCenterMap[ch] = GlideTypingEngine.Point(cx, cy)
+            }
+        }
     }
 
     private fun makeKeyView(
