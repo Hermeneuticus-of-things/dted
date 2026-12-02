@@ -396,13 +396,46 @@ class FereastraSetari(QDialog):
         card = self._card(
             "Nume și termeni",
             "Numele și cuvintele pe care le folosești des (persoane, localități, "
-            "termeni tehnici), despărțite prin virgulă. Ajută programul să le scrie corect.",
+            "termeni tehnici), despărțite prin virgulă. Ajută programul să le scrie corect "
+            "(prefixul «!» activează repararea automată pentru termeni rari).",
         )
         self.edit_termeni = QLineEdit()
         self.edit_termeni.setPlaceholderText("ex.: Ion Popescu, Cluj-Napoca, hipotermie, ANAF")
         self.edit_termeni.setClearButtonEnabled(True)
         self.edit_termeni.setFont(fonturi("baza"))
         card.layout().addWidget(self.edit_termeni)
+        rand_invata = QHBoxLayout()
+        rand_invata.addWidget(
+            Buton(card, "Învață din manuscrise…", self._invata_termeni_folder, latime=240, inaltime=38)
+        )
+        rand_invata.addStretch(1)
+        card.layout().addLayout(rand_invata)
+
+    def _invata_termeni_folder(self) -> None:
+        """Scanează local un folder cu manuscrise (.txt/.md/.docx) și adaugă termenii frecvenți."""
+        from .. import vocabular
+
+        folder = QFileDialog.getExistingDirectory(
+            self, "Alege folderul cu manuscrise pentru învățare termeni"
+        )
+        if not folder:
+            return
+        gasiti = vocabular.invata_din_folder(folder)
+        if not gasiti:
+            anunta(
+                self,
+                "Niciun termen nou",
+                "Nu am găsit nume proprii sau termeni rari care să apară de cel puțin două ori în acest folder.",
+            )
+            return
+        existenti = (self.edit_termeni.text() or "").strip()
+        combinat = vocabular.imbina_termeni(existenti, gasiti)
+        self.edit_termeni.setText(combinat)
+        anunta(
+            self,
+            "Termeni învățați",
+            f"Am extras {len(gasiti)} termeni din folder și i-am adăugat în listă. Apasă «Salvează» pentru a-i păstra.",
+        )
 
     def _rand_dictionar(self) -> None:
         card = self._card(

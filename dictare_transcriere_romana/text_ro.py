@@ -374,3 +374,28 @@ def marcaje_paragraf(text: str) -> str:
     text = _COMANDA_PARAGRAF_NOU.sub(lambda m: (m.group(1) or "") + RAND_GOL, text)
     text = _COMANDA_RAND_NOU.sub(lambda m: (m.group(1) or "") + RAND_SIMPLU, text)
     return re.sub(RAND_TRIPLU, RAND_GOL, text).strip()
+
+
+#: Fraze izolate care cer ștergerea ultimei propoziții dictate (niciodată în mijlocul unei fraze).
+_COMENZI_ANULARE = frozenset(
+    {
+        "șterge ultima propoziție",
+        "sterge ultima propozitie",
+        "șterge ultima frază",
+        "sterge ultima fraza",
+        "anulează ultima propoziție",
+        "anuleaza ultima propozitie",
+        "anulează ultima frază",
+        "anuleaza ultima fraza",
+        "șterge asta",
+        "sterge asta",
+    }
+)
+
+
+def este_comanda_anulare(text: str) -> bool:
+    """Adevărat DOAR dacă întregul enunț dictat este o comandă de ștergere a ultimei fraze."""
+    if not text:
+        return False
+    curat = re.sub(r"[\s.,;:!?…„”\"'()]+", " ", normalizeaza(text)).strip().lower()
+    return curat in _COMENZI_ANULARE

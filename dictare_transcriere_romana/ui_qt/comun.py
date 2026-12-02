@@ -61,36 +61,33 @@ from ..constante import NUME_APLICATIE
 
 @dataclass
 class Culori:
-    """Culorile programului (fiecare pereche are contrast suficient)."""
+    """Culorile calde Hallmark (aliniate cu Pneuma Soft / Scriptorium), WCAG AA >= 4,5:1."""
 
-    fundal: str = "#FFFFFF"
-    card: str = "#F5F7FA"
-    text: str = "#1A1A1A"
-    text_secundar: str = "#555555"
-    principal: str = "#2563EB"
+    fundal: str = "#F6F4EF"          # --bg (hârtie caldă / crem)
+    card: str = "#ECE8DF"            # --panel (panouri, bare, carduri)
+    hartie: str = "#FFFDF8"          # --paper (suprafața editorului și câmpurilor)
+    text: str = "#2A2723"            # --text (cerneală caldă)
+    text_secundar: str = "#645D55"   # --muted
+    principal: str = "#8A5A2B"       # --accent (ocru-lemn / bronz cald)
     principal_text: str = "#FFFFFF"
-    verde_fundal: str = "#DCFCE7"
-    verde_text: str = "#166534"
-    galben_fundal: str = "#FEF9C3"
-    galben_text: str = "#713F12"
-    rosu_fundal: str = "#FEE2E2"
-    rosu_text: str = "#991B1B"
-    dezactivat_fundal: str = "#E5E7EB"
-    dezactivat_text: str = "#9CA3AF"
-    chenar: str = "#D1D5DB"
-    chenar_focus: str = "#2563EB"
-    pericol: str = "#DC2626"
+    verde_fundal: str = "#E6F2E6"
+    verde_text: str = "#1F5E24"
+    galben_fundal: str = "#F7EBD2"
+    galben_text: str = "#6B4414"
+    rosu_fundal: str = "#F8E1DF"
+    rosu_text: str = "#8F1D17"
+    dezactivat_fundal: str = "#E4DFD4"
+    dezactivat_text: str = "#8A8277"
+    chenar: str = "#D9D3C7"          # --line
+    chenar_focus: str = "#8A5A2B"    # --accent
+    pericol: str = "#B3261E"         # --danger
     pericol_text: str = "#FFFFFF"
-    succes: str = "#15803D"
+    succes: str = "#266D2A"          # --ok (contrast >= 4,5:1 și pe card #ECE8DF)
     succes_text: str = "#FFFFFF"
-    # Culori pentru TEXT/iconițe „principal”/„pericol”/„succes” pe fundal normal
-    # (unu/doi), nu pe butoane. Pe tema întunecată sunt mai deschise decât
-    # fundalurile de buton, ca textul să aibă contrast >= 4,5:1 pe fundal.
-    principal_accent: str = "#2563EB"
-    # „pericol” ca text (nu buton): roșu puțin mai închis, ca pe cardul deschis
-    # (#F5F7FA) contrastul să rămână peste 4,5:1 (cerința de accesibilitate).
-    pericol_accent: str = "#B91C1C"
-    succes_accent: str = "#15803D"
+    # Culori pentru TEXT/iconițe „principal”/„pericol”/„succes” pe fundal/card normal.
+    principal_accent: str = "#7A4E24"
+    pericol_accent: str = "#A6221B"
+    succes_accent: str = "#236427"
 
     def copiaza_din(self, alta: "Culori") -> None:
         """Împrumută valorile dintr-o altă instanță, păstrând același obiect.
@@ -102,31 +99,32 @@ class Culori:
             setattr(self, camp, getattr(alta, camp))
 
 
-# Tema întunecată (valorile inversate, suficient de contrastate).
+# Tema întunecată caldă (Hallmark / Pneuma Soft dark, contrast WCAG AA >= 4,5:1).
 _TEMA_INTUNECATA = Culori(
-    fundal="#1F2937",
-    card="#374151",
-    text="#F9FAFB",
-    text_secundar="#D1D5DB",
-    principal="#2563EB",
+    fundal="#1D1C1A",                # --bg dark
+    card="#262422",                  # --panel dark
+    hartie="#2B2926",                # --paper dark
+    text="#E9E4DA",                  # --text dark
+    text_secundar="#A39B8F",         # --muted dark
+    principal="#8A5A2B",             # buton principal cald, contrast >= 5,5:1 cu alb
     principal_text="#FFFFFF",
-    verde_fundal="#064E3B",
-    verde_text="#86EFAC",
-    galben_fundal="#713F12",
-    galben_text="#FEF3C7",
-    rosu_fundal="#7F1D1D",
-    rosu_text="#FECACA",
-    dezactivat_fundal="#4B5563",
-    dezactivat_text="#9CA3AF",
-    chenar="#4B5563",
-    chenar_focus="#60A5FA",
-    pericol="#DC2626",
+    verde_fundal="#1D3320",
+    verde_text="#8CE090",
+    galben_fundal="#4A3A24",
+    galben_text="#F5D79E",
+    rosu_fundal="#4D211F",
+    rosu_text="#F7ACA6",
+    dezactivat_fundal="#33302C",
+    dezactivat_text="#8D867B",
+    chenar="#3C3934",                # --line dark
+    chenar_focus="#D9A066",          # --accent dark
+    pericol="#B3261E",
     pericol_text="#FFFFFF",
-    succes="#15803D",
+    succes="#266D2A",
     succes_text="#FFFFFF",
-    principal_accent="#93C5FD",
-    pericol_accent="#FCA5A5",
-    succes_accent="#86EFAC",
+    principal_accent="#D9A066",      # --accent dark
+    pericol_accent="#F2766D",        # --danger dark
+    succes_accent="#6FCF73",         # --ok dark
 )
 
 CULORI = Culori()
@@ -257,17 +255,18 @@ def _aplica_qss_central() -> None:
         QLabel[rol="principal"] {{ color: {c.principal_accent}; }}
         QLabel[rol="titlu"] {{ font-weight: bold; }}
         QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QComboBox, QListWidget {{
-            background-color: {c.fundal};
+            background-color: {c.hartie};
             color: {c.text};
             border: 1px solid {c.chenar};
-            border-radius: 4px;
-            padding: 3px;
+            border-radius: 6px;
+            padding: 4px;
         }}
         QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QComboBox:focus, QListWidget:focus {{
             border: 2px solid {c.principal_accent};
-            padding: 2px;
+            padding: 3px;
         }}
         QPlainTextEdit#editor, QTextEdit#editor {{
+            background-color: {c.hartie};
             border-radius: 6px;
             padding: 8px;
             selection-background-color: {c.principal};

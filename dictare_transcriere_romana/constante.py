@@ -26,8 +26,8 @@ NUME_SCURTATURA = f"{NUME_SCURT} – {NUME_AFISAT}"
 NUME_EXE = "DTED"
 NUME_PACHET = "dictare_transcriere_romana"  # numele tehnic (fără diacritice)
 NUME_PUBLICATOR = "D&TED"
-VERSIUNE = "0.6.16"
-VERSIUNE_COMPLETA = f"{VERSIUNE}-beta (2026-10)"
+VERSIUNE = "0.6.17"
+VERSIUNE_COMPLETA = f"{VERSIUNE}-beta (2026-12)"
 
 #: Variabila de mediu care poate muta instalarea în alt folder.
 VAR_MEDIU_FOLDER = "DICTARE_DIR"

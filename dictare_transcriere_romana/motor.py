@@ -153,11 +153,98 @@ class Anulat(Exception):
 
 @dataclass
 class Cuvant:
-    """Un cuvânt cu timpii lui, pentru legarea textului de sunet."""
+    """Un cuvânt cu timpii lui și încrederea modelului, pentru legarea textului de sunet."""
 
     start: float
     end: float
     text: str
+    probabilitate: float = 1.0
+
+
+# --------------------------------------------------------------------------- anti-halucinație & VAD adaptiv
+
+#: Sub acest vârf (~ -54 dBFS), sunetul este liniște pură — nu se amplifică și nu
+#: se trimite la Whisper (previne halucinațiile pe pauze).
+PRAG_LINISTE_VARF = 0.002
+#: Peste acest vârf (~ -30 dBFS), semnalul este suficient de tare încât să fie de încredere.
+PRAG_VOCE_CLARA = 0.03
+#: Raportul minim dintre cadrele tari (p95) și zgomotul de fond (p20) pentru semnale slabe (~10 dB).
+RAPORT_MINIM_VOCE_ZGOMOT = 3.0
+#: Ținta de normalizare de vârf pentru microfoane încete (evită clipping-ul).
+TINTA_NORMALIZARE = 0.85
+
+#: Pragul implicit Silero VAD în faster-whisper (0.5) și cel relaxat (0.3) pentru
+#: microfoane cu bandă îngustă (ex. căști Bluetooth în mod apel).
+PRAG_VAD_STRICT = 0.5
+PRAG_VAD_RELAXAT = 0.3
+VAD_RELAXAT_RAPORT_MINIM = 1.3
+VAD_RELAXAT_EXTRA_SEC = 0.5
+VAD_RELAXAT_PONDERE_MINIMA = 0.6
+
+
+def este_liniste_sau_zgomot(audio) -> bool:
+    """Adevărat dacă semnalul este liniște pură sau doar fâșâit constant de fond."""
+    if np is None or audio is None or not isinstance(audio, np.ndarray) or audio.size == 0:
+        return False
+    varf = float(np.max(np.abs(audio)))
+    if varf < PRAG_LINISTE_VARF:
+        return True
+    if varf >= PRAG_VOCE_CLARA:
+        return False
+    cadru = 320  # 20 ms la 16 kHz
+    numar_cadre = audio.size // cadru
+    if numar_cadre < 5:
+        return False
+    ferestre = audio[: numar_cadre * cadru].reshape(numar_cadre, cadru)
+    rms = np.sqrt(np.mean(np.square(ferestre, dtype=np.float32), axis=1))
+    zgomot = float(np.percentile(rms, 20))
+    voce = float(np.percentile(rms, 95))
+    if zgomot <= 1e-7:
+        return voce < PRAG_LINISTE_VARF * 0.5
+    return (voce / zgomot) < RAPORT_MINIM_VOCE_ZGOMOT
+
+
+def normalizeaza_audio_pentru_whisper(audio):
+    """Respinge liniștea/fâșâitul și amplifică ușor vocile curate de pe microfoane încete.
+
+    Întoarce ``(audio_pregatit, are_voce)``.
+    """
+    if np is None or audio is None or not isinstance(audio, np.ndarray) or audio.size == 0:
+        return audio, True
+    if este_liniste_sau_zgomot(audio):
+        return audio, False
+    varf = float(np.max(np.abs(audio)))
+    if PRAG_LINISTE_VARF <= varf < 0.5:
+        factor = min(TINTA_NORMALIZARE / varf, 25.0)
+        return np.clip(audio * factor, -1.0, 1.0).astype(np.float32), True
+    return audio, True
+
+
+def prag_vad_adaptiv(audio) -> float:
+    """Alege pragul VAD pentru faster-whisper: implicit 0.5, sau 0.3 dacă
+    un microfon cu bandă îngustă (ex. Bluetooth) pierde vorbire reală la 0.5.
+    """
+    if np is None or audio is None or not isinstance(audio, np.ndarray) or audio.size < 8000:
+        return PRAG_VAD_STRICT
+    try:
+        from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+        def _esantioane_voce(prag: float) -> int:
+            intervale = get_speech_timestamps(audio, VadOptions(threshold=prag))
+            return sum(int(s["end"]) - int(s["start"]) for s in intervale)
+
+        strict = _esantioane_voce(PRAG_VAD_STRICT)
+        relaxat = _esantioane_voce(PRAG_VAD_RELAXAT)
+    except Exception:
+        return PRAG_VAD_STRICT
+    extra = relaxat - strict
+    if (
+        relaxat >= strict * VAD_RELAXAT_RAPORT_MINIM
+        and extra >= int(VAD_RELAXAT_EXTRA_SEC * 16_000)
+        and (relaxat / float(audio.size)) >= VAD_RELAXAT_PONDERE_MINIMA
+    ):
+        return PRAG_VAD_RELAXAT
+    return PRAG_VAD_STRICT
 
 
 @dataclass
@@ -523,6 +610,7 @@ class MotorWhisper:
         rapid: bool = False,
         provizoriu: bool = False,
         context: str = "",
+        filtreaza_liniste: bool = False,
     ) -> Rezultat:
         """Transcrie un fișier audio sau un tablou numpy mono float32.
 
@@ -547,6 +635,31 @@ class MotorWhisper:
         # Româna e implicită și forțată pe „auto”/gol: fără detectare automată
         # (cerința 0). Alte limbi rămân doar ca opțiune avansată, în setări.
         limba_faster = limba if limba and limba != "auto" else "ro"
+
+        # Anti-halucinație: pentru bucăți audio din memorie (dictare), dacă este
+        # doar liniște pură sau fâșâit constant de fond, nu trezim modelul Whisper.
+        if (
+            filtreaza_liniste
+            and np is not None
+            and isinstance(sursa, np.ndarray)
+            and este_liniste_sau_zgomot(sursa)
+        ):
+            if faza:
+                faza("Gata.")
+            if progres:
+                try:
+                    progres(1.0)
+                except Exception:
+                    pass
+            return Rezultat(
+                text="",
+                limba=limba_faster,
+                segmente=[],
+                dispozitiv=self._dispozitiv,
+                secunde_audio=len(sursa) / 16_000.0 if len(sursa) else 0.0,
+                secunde_calcul=0.0,
+            )
+
         if faza:
             faza("Transcriu…")
         start = time.time()
@@ -582,14 +695,16 @@ class MotorWhisper:
         for segment in segmente_rezultat:
             if self._anulat.is_set():
                 raise Anulat()
-            # Cuvintele cu timpi (cerinta 33: text legat de sunet).
+            # Cuvintele cu timpi și probabilitate (cerința 33 + evidențiere cuvinte nesigure).
             cuvinte_segment = []
             for _cuv in (getattr(segment, 'words', None) or []):
+                prob = getattr(_cuv, "probability", None)
                 cuvinte_segment.append(
                     Cuvant(
                         float(_cuv.start),
                         float(_cuv.end),
                         normalizeaza(str(_cuv.word).strip()),
+                        float(prob) if prob is not None else 1.0,
                     )
                 )
             segmente.append(
@@ -648,6 +763,11 @@ class MotorWhisper:
         else:
             audio = sursa
 
+        if np is not None and isinstance(audio, np.ndarray) and audio.size > 0:
+            audio_norm, are_voce = normalizeaza_audio_pentru_whisper(audio)
+            if are_voce:
+                audio = audio_norm
+
         # Estimăm numărul total de segmente pe durata audio (aprox. 1 segment
         # pe 3-4 secunde de vorbire), ca bara de progres să aibă o destinație.
         durata_secunde = 0.0
@@ -666,12 +786,11 @@ class MotorWhisper:
         # dictare (reduce masiv ratările și halucinațiile față de beam 1),
         # 5 la transcrierea completă de fișiere.
         marime_beam = 1 if (rapid and provizoriu) else (3 if rapid else 5)
-
-        segmente_generator, info = self._model.transcribe(
-            audio,
+        foloseste_vad = not (rapid and provizoriu)
+        parametri_transcriere = dict(
             language=limba,
             task="transcribe",
-            vad_filter=not (rapid and provizoriu),
+            vad_filter=foloseste_vad,
             condition_on_previous_text=False,
             word_timestamps=not rapid,  # cerința 33: text legat de sunet (fișiere)
             beam_size=marime_beam,
@@ -680,6 +799,12 @@ class MotorWhisper:
             hotwords=termeni if termeni else None,  # cerinta 55: nume si termeni
             initial_prompt=prompt_initial,
         )
+        if foloseste_vad:
+            prag_vad = prag_vad_adaptiv(audio)
+            if prag_vad != PRAG_VAD_STRICT:
+                parametri_transcriere["vad_parameters"] = {"threshold": prag_vad}
+
+        segmente_generator, info = self._model.transcribe(audio, **parametri_transcriere)
 
         segmente = []
         facut = 0

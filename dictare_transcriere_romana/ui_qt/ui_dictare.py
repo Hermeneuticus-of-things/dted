@@ -867,6 +867,7 @@ class PaginaDictare(QWidget):
                     rapid=True,
                     provizoriu=(fel == "provizoriu"),
                     context=(self._text_dictare[-160:] if self._text_dictare else ""),
+                    filtreaza_liniste=True,
                 )
             except motor.Anulat:
                 continue
@@ -879,11 +880,18 @@ class PaginaDictare(QWidget):
             if fel == "provizoriu":
                 self.aplicatie.coada.trimite(self._adauga_text_live, fragment)
             else:
-                from .. import inlocuiri, text_ro
+                from .. import inlocuiri, text_ro, vocabular
 
+                if text_ro.este_comanda_anulare(fragment):
+                    self.aplicatie.coada.trimite(self._anuleaza_ultima_propozitie_vocal)
+                    continue
+
+                termeni_cfg = getattr(self.config, "termeni", "") or ""
                 curatat = text_ro.marcaje_paragraf(
                     text_ro.curata_repetari(
-                        text_ro.proceseaza_comenzi_vocale(inlocuiri.aplica(fragment))
+                        text_ro.proceseaza_comenzi_vocale(
+                            vocabular.aplica_termeni(inlocuiri.aplica(fragment), termeni_cfg)
+                        )
                     )
                 )
                 if curatat:
@@ -1019,6 +1027,26 @@ class PaginaDictare(QWidget):
             self._goleste_coada_cuvinte()
 
     # ------------------------------------------------------------------ comenzi
+
+    def _anuleaza_ultima_propozitie_vocal(self) -> None:
+        """Comandă vocală izolată («șterge ultima propoziție» / «șterge asta»):
+        șterge fraza neterminată curentă, fără a deschide paragraf nou.
+        """
+        self._anulat_pana = time.monotonic()
+        if getattr(self, "_coada_cuvinte", None):
+            self._coada_cuvinte.clear()
+        sters = False
+        if hasattr(self, "editor"):
+            try:
+                sters = bool(self.editor.sterge_ultima_fraza())
+            except Exception:
+                sters = False
+            self.stare.text = self.editor.text()
+            self._text_dictare = self.stare.text
+        if sters and hasattr(self.aplicatie, "bara_stare"):
+            self.aplicatie.bara_stare.arata(
+                "Anulat", "Ultima propoziție a fost ștearsă. Poți continua.", "lucru"
+            )
 
     def salveaza(self) -> None:
         text = self.editor.text()
