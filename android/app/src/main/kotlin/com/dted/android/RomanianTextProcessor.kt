@@ -121,11 +121,51 @@ object RomanianTextProcessor {
 
     private val NON_LATIN_SCRIPT_RE = Regex("[\\u0400-\\u04FF\\u0370-\\u03FF\\u4E00-\\u9FFF\\u0600-\\u06FF]")
 
+    private val WHISPER_YOUTUBE_HALLUCINATIONS: Set<String> = setOf(
+        "sa va multumesc pentru vizionare",
+        "sa va multumim pentru vizionare",
+        "va multumesc pentru vizionare",
+        "va multumim pentru vizionare",
+        "multumesc pentru vizionare",
+        "multumim pentru vizionare",
+        "multumesc ca ati urmarit",
+        "va multumesc pentru atentie",
+        "va multumim pentru atentie",
+        "abonati va la canal",
+        "nu uitati sa va abonati",
+        "subtitrare realizata de",
+        "subtitrari realizate de",
+        "thank you for watching",
+        "thanks for watching",
+        "please subscribe",
+    )
+
     /** Respinge halucinațiile în alfabet chirilic / rusă / asiatic când utilizatorul dictează în RO/EN. */
     fun containsForeignNonLatinScript(text: String): Boolean = NON_LATIN_SCRIPT_RE.containsMatchIn(text)
 
+    /**
+     * Detectează frazele-fantomă clasice de YouTube pe care Whisper le inventează pe liniște/click-uri,
+     * DOAR atunci când întregul segment este format din astfel de fraze (nu când utilizatorul vorbește despre ele).
+     */
+    fun isKnownWhisperHallucination(text: String): Boolean {
+        val norm = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (norm.isEmpty()) return true
+        if (norm in WHISPER_YOUTUBE_HALLUCINATIONS) return true
+        // Caz în care Whisper repetă de 2-4 ori aceeași frază de vizionare într-un singur segment
+        var remainder = norm
+        for (h in WHISPER_YOUTUBE_HALLUCINATIONS) {
+            remainder = remainder.replace(h, " ")
+        }
+        return remainder.trim().isEmpty()
+    }
+
     fun processDictatedChunk(input: String, termsCsv: String = ""): String {
         if (containsForeignNonLatinScript(input)) return ""
+        if (isKnownWhisperHallucination(input)) return ""
         val step1 = normalizeDiacritics(input)
         val step2 = applyCustomTerms(step1, termsCsv)
         val step3 = applyVoiceCommands(step2)
