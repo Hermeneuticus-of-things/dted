@@ -31,16 +31,34 @@ from pathlib import Path
 FORMATE_TRANSCRIERE = ("docx", "odt", "txt", "rtf", "html", "htm", "srt", "vtt", "pdf")
 
 
-def _pregateste_consola() -> None:
-    """Aduce consola Windows pe UTF-8, ca diacriticele să se vadă corect."""
+def _pregateste_consola(argv: list[str] | None = None) -> None:
+    """Aduce consola Windows pe UTF-8; în executabilul GUI (frozen), atașează
+    consola părinte dacă programul a fost apelat cu opțiuni CLI.
+    """
     if os.name == "nt":
-        try:
-            os.system("chcp 65001 > nul")
-        except Exception:
-            pass
+        args = list(argv) if argv is not None else sys.argv[1:]
+        este_cli = any(
+            a in ("--verifica", "--transcrie", "--pregateste", "-h", "--help")
+            for a in args
+        )
+        if getattr(sys, "frozen", False) and este_cli:
+            try:
+                import ctypes
+
+                if ctypes.windll.kernel32.AttachConsole(-1):  # ATTACH_PARENT_PROCESS
+                    sys.stdout = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+                    sys.stderr = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+        elif not getattr(sys, "frozen", False) and sys.stdout is not None:
+            try:
+                os.system("chcp 65001 > nul")
+            except Exception:
+                pass
     for fir in (sys.stdout, sys.stderr):
         try:
-            fir.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+            if fir is not None:
+                fir.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
         except Exception:
             pass
 
@@ -198,20 +216,24 @@ def _transcrie(argumente: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Pornește programul în felul cerut."""
-    _pregateste_consola()
+    _pregateste_consola(argv)
     argumente = _argumente(argv)
     _pune_folderele(argumente)
 
-    # Modul serviciu (Scribner): fără ferestre, deci și lângă fereastra deja deschisă.
+    # Modul serviciu (Scribner) și comenzile CLI scurte nu blochează pe mutex-ul GUI.
     if argumente.serviciu:
         from . import serviciu
 
         return serviciu.ruleaza()
+    if argumente.verifica:
+        from . import cai
 
-    # Cerinta 44: o singura instanta. Daca programul ruleaza deja, iesim.
+        cai.pregateste_directoare()
+        return _verifica()
+
+    # Cerinta 44: o singura instanta. Daca programul ruleaza deja, aducem
+    # fereastra existentă în prim-plan și ieșim curat (fără fereastră fantomă Tkinter).
     if sys.platform != "win32":
-        # Pe Linux: blocare de fișier ținută cât programul rulează (flock),
-        # echivalentul funcțional al mutex-ului din Windows.
         import fcntl
         import tempfile
 
@@ -223,26 +245,25 @@ def main(argv: list[str] | None = None) -> int:
             _blocare_instanta.flush()
             fcntl.flock(_blocare_instanta, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            try:
-                from . import ui_comun
-                ui_comun.anunta(None, "Programul este deja deschis",
-                                 "D&TED ruleaza deja. Foloseste fereastra existenta.")
-            except Exception:
-                pass
             return 1
-    try:
-        import ctypes
-        _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "DTED_SingleInstance_Mutex_v1")
-        if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
-            try:
-                from . import ui_comun
-                ui_comun.anunta(None, "Programul este deja deschis",
-                                 "D&TED ruleaza deja. Foloseste fereastra existenta.")
-            except Exception:
-                pass
-            return 1
-    except Exception:
-        pass
+    else:
+        try:
+            import ctypes
+
+            _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "DTED_SingleInstance_Mutex_v1")
+            if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+                try:
+                    from .constante import TITLU_FEREASTRA
+
+                    hwnd = ctypes.windll.user32.FindWindowW(None, TITLU_FEREASTRA)
+                    if hwnd:
+                        ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                        ctypes.windll.user32.SetForegroundWindow(hwnd)
+                except Exception:
+                    pass
+                return 1
+        except Exception:
+            pass
 
     from . import cai, jurnal
 

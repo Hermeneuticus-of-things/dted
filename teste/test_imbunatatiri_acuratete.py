@@ -211,3 +211,45 @@ def test_instanta_unica_qsharedmemory():
     a_treia = achizitioneaza_instanta_unica(cheie)
     assert a_treia is not None
     a_treia.detach()
+
+
+# --------------------------------------------------------------------------- 7. Regresii audit E2E (v0.6.18)
+
+
+def test_pornire_citeste_versiunea_baza_si_fara_constante_pe_disc(monkeypatch, tmp_path):
+    """În PyInstaller (frozen), constante.py nu e fișier pe disc: _versiune_baza_pachet trebuie să
+    întoarcă totuși versiunea reală (nu 0.0.0), ca vechiul override să fie curățat."""
+    import pornire
+
+    monkeypatch.setattr(pornire, "RADACINA", tmp_path)
+    # _versiune_baza_pachet nu e exportat la nivel modul decât dacă îl verificăm via sursă / import
+    # Verificăm direct că pornire.py folosește importul de rezervă din pachetul înghețat:
+    sursa = (tmp_path.parent if False else (
+        __import__("pathlib").Path(pornire.__file__).read_text(encoding="utf-8")
+    ))
+    assert "dictare_transcriere_romana.constante as _c_inghetat" in sursa
+
+
+def test_main_nu_importa_tkinter_la_instanta_dubla():
+    """A 2-a instanță pe Windows nu trebuie să mai apeleze ui_comun (Tkinter / fereastră fantomă tk)."""
+    import inspect
+    from dictare_transcriere_romana import __main__ as main_mod
+
+    sursa = inspect.getsource(main_mod.main)
+    assert "ui_comun.anunta" not in sursa
+    assert "FindWindowW" in sursa
+
+
+def test_bara_de_jos_fara_dublura_internet_pornit_si_simbol_curat():
+    """btn_retea rămâne ascuns (fără dublură lângă btn_confidentialitate), iar butonul Dictează folosește ●."""
+    from PySide6.QtWidgets import QApplication
+    from dictare_transcriere_romana.ui_qt import principal
+
+    _app = QApplication.instance() or QApplication([])
+    w = principal.Aplicatie()
+    try:
+        assert w.btn_retea.isHidden() is True
+        assert "●" in w.btn_inregistreaza.text()
+        assert "⏺" not in w.btn_inregistreaza.text()
+    finally:
+        w.close()

@@ -396,7 +396,7 @@ class Aplicatie(QMainWindow):
 
         # Ca la Express Dictate: Record ROȘU, Play VERDE, Stop ALBASTRU.
         self.btn_inregistreaza = Buton(
-            self._dock_redare, "⏺ Dictează (F5)", self._toggle_dictare, fel="pericol", latime=150, inaltime=36
+            self._dock_redare, "● Dictează (F5)", self._toggle_dictare, fel="pericol", latime=150, inaltime=36
         )
         self.btn_inregistreaza.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         dock_rand.addWidget(self.btn_inregistreaza)
@@ -534,13 +534,14 @@ class Aplicatie(QMainWindow):
 
         layout.addWidget(self._dock_redare)  # mereu vizibil, ca la Express Dictate
 
-        # Starea rețelei și confidențialitatea — mici, în bara de jos (redesign UX):
-        # rareori folosite, deci nu mai stau în bara principală.
+        # Starea rețelei rămâne ca atribut intern (actualizat de _actualizeaza_retea),
+        # dar ascunsă din bara de jos ca să nu dubleze butonul „Internet pornit”
+        # de lângă ea (regula UI fără dubluri).
         self.btn_retea = QToolButton()
         self.btn_retea.setText("🔌 Offline")
         self.btn_retea.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.btn_retea.setToolTip("Starea rețelei")
-        jos_layout.addWidget(self.btn_retea)
+        self.btn_retea.hide()
 
         self.btn_confidentialitate = QToolButton()
         self.btn_confidentialitate.setText("🟢 Internet pornit")
@@ -963,7 +964,7 @@ class Aplicatie(QMainWindow):
         "F7/F8 derulează înregistrare cu ±5 secunde; F10/F11/F12 schimbă viteza redării.",
     )
     _SFATURI_START = (
-        "Apasă ⏺ Dictează (F5) și vorbește — textul apare cuvânt cu cuvânt pe măsură ce vorbești.",
+        "Apasă ● Dictează (F5) și vorbește — textul apare cuvânt cu cuvânt pe măsură ce vorbești.",
         "Prima dată aici? F1 deschide ajutorul pas cu pas, pe orice ecran.",
         "F6 = paragraf nou de la margine; Shift+F6 = paragraf nou cu alineat de tab (ca în cărți).",
         "Nu ai nevoie de internet: totul se întâmplă pe calculatorul tău.",
@@ -1069,7 +1070,7 @@ class Aplicatie(QMainWindow):
             if activ:
                 self.btn_inregistreaza.set_text(f"⏹ Oprește ({t_dictare})")
             else:
-                self.btn_inregistreaza.set_text(f"⏺ Dictează ({t_dictare})")
+                self.btn_inregistreaza.set_text(f"● Dictează ({t_dictare})")
 
     def _toggle_dictare(self) -> None:
         """Porneste/oprește dictarea (F5 / Ctrl+Space / ⏺ roșu din transport).
@@ -1139,7 +1140,7 @@ class Aplicatie(QMainWindow):
                 from .. import config as _cfg_taste
 
                 t_dict = _cfg_taste.scurtaturi(self.configurare).get("dictare", "F5")
-                self.btn_inregistreaza.set_text(f"⏺ Dictează ({t_dict})")
+                self.btn_inregistreaza.set_text(f"● Dictează ({t_dict})")
             self.btn_dictare.setToolTip("Dictează (Ctrl+D / Ctrl+Space)")
         self.btn_dictare.setProperty("dictare", "true" if activ else "false")
         stil = self.btn_dictare.style()
@@ -2065,6 +2066,25 @@ class Aplicatie(QMainWindow):
                     event.ignore()
                     return
         self._se_inchide = True
+        if hasattr(self, "_timer_sfaturi"):
+            try:
+                self._timer_sfaturi.stop()
+            except Exception:
+                pass
+        # Oprește dictarea activă și ascultarea de activare vocală, ca procesul să iasă imediat.
+        for attr in ("_pagina_dictare", "pagina_dictare"):
+            pag = getattr(self, attr, None)
+            if pag is not None:
+                try:
+                    if hasattr(pag, "_opreste_activare_vocala"):
+                        pag._opreste_activare_vocala()
+                    if getattr(pag, "_activ", False) and hasattr(pag, "_opreste"):
+                        pag._opreste()
+                    mic = getattr(pag, "_microfon", None)
+                    if mic is not None and getattr(mic, "activ", False):
+                        mic.opreste()
+                except Exception:
+                    pass
         if hasattr(self, "_urmaritor_dispozitive"):
             try:
                 self._urmaritor_dispozitive.opreste()
