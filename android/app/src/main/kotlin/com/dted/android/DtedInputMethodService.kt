@@ -1079,6 +1079,11 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun captureKeyCenters() {
         val frame = lettersFrame ?: return
+        val area = rootView?.findViewById<View>(R.id.lettersArea)
+        val overlay = glideOverlay
+        if (area != null && overlay != null && area.height > 0 && overlay.layoutParams.height != area.height) {
+            overlay.layoutParams = overlay.layoutParams.apply { height = area.height }
+        }
         val locFrame = IntArray(2)
         frame.getLocationOnScreen(locFrame)
         keyCenterMap.clear()
