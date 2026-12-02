@@ -29,16 +29,16 @@ object OfflineModelManager {
     )
 
     val EEK_WHISPER_TURBO_RO_Q5 = ModelSpec(
-        id = "eek-whisper-turbo-ro-q5",
-        shortName = "eek Whisper Turbo RO (Desktop)",
-        label = "eek Whisper Turbo RO Q5_0 (Clasa Desktop · 5,4% WER, beam=5 · 570 MB)",
+        id = "whisper-turbo-cpp-q5",
+        shortName = "Whisper Turbo Q5 (beam=5)",
+        label = "Whisper Turbo Q5_0 (whisper.cpp · beam=5, context continuu · 547 MB)",
         kind = ModelKind.WHISPER_CPP_GGML,
         archiveUrl = "",
-        sizeMb = 570,
-        requiredFiles = listOf("ggml-eek-whisper-turbo-ro-q5_0.bin"),
+        sizeMb = 547,
+        requiredFiles = listOf("ggml-large-v3-turbo-q5_0.bin"),
         directFiles = mapOf(
-            "ggml-eek-whisper-turbo-ro-q5_0.bin" to
-                "https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v1/ggml-eek-whisper-turbo-ro-q5_0.bin",
+            "ggml-large-v3-turbo-q5_0.bin" to
+                "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
         ),
     )
 
