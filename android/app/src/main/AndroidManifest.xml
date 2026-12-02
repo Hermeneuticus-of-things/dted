@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -38,9 +39,10 @@
             android:label="D&amp;Ted Keyboard Lab"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Tastatură nativă Android D&Ted (OpenBoard/SwiftKey-style + Whisper local, ZERO Google) -->
+        <!-- Tastatură nativă Android D&Ted (100% locală, whisper.cpp, Direct Boot compatibilă cu orice Android) -->
         <service
             android:name=".DtedInputMethodService"
+            android:directBootAware="true"
             android:exported="true"
             android:label="@string/ime_label"
             android:permission="android.permission.BIND_INPUT_METHOD">
@@ -69,6 +71,16 @@
             android:name=".FloatingBubbleService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

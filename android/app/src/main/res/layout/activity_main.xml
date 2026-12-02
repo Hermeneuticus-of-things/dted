@@ -61,7 +61,7 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Banner discret de configurare (apare DOAR dacă lipsește modelul local) -->
+    <!-- Banner inteligent de configurare (apare automat până când tastatura e implicită și modelul e gata) -->
     <LinearLayout
         android:id="@+id/onboardingBanner"
         android:layout_width="match_parent"
@@ -74,10 +74,11 @@
         android:visibility="gone">
 
         <TextView
+            android:id="@+id/onboardingBannerText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Descarcă motorul local Parakeet RO / Whisper și activează tastatura D&amp;Ted."
+            android:text="Activează tastatura D&amp;Ted ca tastatură implicită și descarcă Whisper Turbo RO."
             android:textColor="@color/dted_text"
             android:textSize="12sp" />
 

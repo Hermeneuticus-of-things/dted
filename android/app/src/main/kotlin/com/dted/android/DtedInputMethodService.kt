@@ -20,12 +20,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodSubtype
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -131,6 +134,7 @@ class DtedInputMethodService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         LocalDictionary.preloadAsync(this)
+        AutoModelProvisioner.ensureDefaultModelAsync(this)
         DtedPrefs.prefs(this).registerOnSharedPreferenceChangeListener(livePrefsListener)
         engine = LocalWhisperEngine(
             context = this,
@@ -177,10 +181,47 @@ class DtedInputMethodService : InputMethodService() {
         )
     }
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype?) {
+        super.onCurrentInputMethodSubtypeChanged(newSubtype)
+        val tag = newSubtype?.languageTag?.takeIf { it.isNotBlank() } ?: newSubtype?.locale
+        if (!tag.isNullOrBlank()) {
+            val langCode = ImeSetupHelper.subtypeLocaleToLangCode(tag)
+            if (DtedPrefs.getKeyboardLanguage(this) != langCode) {
+                DtedPrefs.setKeyboardLanguage(this, langCode)
+                LocalWhisperEngine.SharedRecognizer.release()
+            }
+            if (rootView != null) {
+                syncPreferencesToState()
+                updateLanguageUi()
+                scheduleRebuildKeys()
+            }
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreateInputView(): View {
         val view = layoutInflater.inflate(R.layout.view_dted_keyboard, null)
         rootView = view
+
+        // Compatibilitate Android 15/16/17 Edge-to-Edge: respectă bara de navigare / gesturi și decupajele laterale
+        val baseLeft = view.paddingLeft
+        val baseTop = view.paddingTop
+        val baseRight = view.paddingRight
+        val baseBottom = view.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val nav = insets.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            v.setPadding(
+                baseLeft + nav.left,
+                baseTop,
+                baseRight + nav.right,
+                baseBottom + nav.bottom,
+            )
+            insets
+        }
 
         fullKeyboardContainer = view.findViewById(R.id.fullKeyboardContainer)
         compactVoiceBar = view.findViewById(R.id.compactVoiceBar)
@@ -889,7 +930,13 @@ class DtedInputMethodService : InputMethodService() {
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            showStatusBar("Deschide D&Ted și acordă permisiunea de microfon.")
+            showStatusBar("Deschid solicitarea permisiunii de microfon…")
+            startActivity(
+                Intent(this, SettingsActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(SettingsActivity.EXTRA_REQUEST_MIC, true)
+                },
+            )
             return
         }
         val e = engine ?: return

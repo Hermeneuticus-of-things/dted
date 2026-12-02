@@ -3,6 +3,7 @@ package com.dted.android
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.os.UserManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.WindowInsetsControllerCompat
@@ -10,6 +11,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 /**
  * Preferințe centralizate D&Ted Android (temă, model local activ, layout, scalare vectorială,
  * mod Incognito, comportament tastatură și NPU/CPU).
+ * Sigur în modul Direct Boot (înainte de deblocarea ecranului după repornire).
  */
 object DtedPrefs {
 
@@ -19,8 +21,17 @@ object DtedPrefs {
     const val THEME_LIGHT = "light"
     const val THEME_DARK = "dark"
 
+    private fun safeStorageContext(context: Context): Context {
+        val um = context.getSystemService(Context.USER_SERVICE) as? UserManager
+        return if (um != null && !um.isUserUnlocked) {
+            context.createDeviceProtectedStorageContext()
+        } else {
+            context
+        }
+    }
+
     fun prefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        safeStorageContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getTheme(context: Context): String =
         prefs(context).getString("theme_mode", THEME_SYSTEM) ?: THEME_SYSTEM

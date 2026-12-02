@@ -24,15 +24,15 @@ object OfflineModelManager {
     )
 
     val WHISPER_TURBO_CPP_Q5 = ModelSpec(
-        id = "whisper-turbo-ro-q5",
-        shortName = "Whisper Turbo RO Q5 (fine-tuned)",
-        label = "Whisper Turbo RO Q5_0 (fine-tuned RO · 6,3% WER, beam=5 · 547 MB)",
+        id = "whisper-turbo-ro-q4",
+        shortName = "Whisper Turbo RO Q4 (rapid)",
+        label = "Whisper Turbo RO Q4_0 (fine-tuned RO · ARM64 SDOT · 474 MB)",
         kind = ModelKind.WHISPER_CPP_GGML,
-        sizeMb = 547,
-        requiredFiles = listOf("ggml-whisper-turbo-ro-q5_0.bin"),
+        sizeMb = 474,
+        requiredFiles = listOf("ggml-whisper-turbo-ro-q4_0.bin"),
         directFiles = mapOf(
-            "ggml-whisper-turbo-ro-q5_0.bin" to
-                "https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v2/ggml-whisper-turbo-ro-q5_0.bin",
+            "ggml-whisper-turbo-ro-q4_0.bin" to
+                "https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v2/ggml-whisper-turbo-ro-q4_0.bin",
         ),
     )
 
@@ -43,8 +43,8 @@ object OfflineModelManager {
     val ALL_MODELS: List<ModelSpec> = listOf(WHISPER_TURBO_CPP_Q5)
 
     private val LEGACY_MODEL_DIRS = listOf(
-        "whisper-turbo", "whisper-turbo-cpp-q5", "parakeet-tdt-v3",
-        "whisper-base", "sped-parakeet-ro", "buzzasr-romanian-q5",
+        "whisper-turbo", "whisper-turbo-cpp-q5", "whisper-turbo-ro-q5",
+        "parakeet-tdt-v3", "whisper-base", "sped-parakeet-ro", "buzzasr-romanian-q5",
     )
 
     data class ResolvedModel(

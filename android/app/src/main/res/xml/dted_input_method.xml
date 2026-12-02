@@ -1,16 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="com.dted.android.SettingsActivity">
+    android:isDefault="false"
+    android:settingsActivity="com.dted.android.SettingsActivity"
+    android:supportsSwitchingToNextInputMethod="true">
     <subtype
+        android:imeSubtypeExtraValue="KeyboardLayoutSet=qwerty,AsciiCapable,EmojiCapable"
         android:imeSubtypeLocale="ro_RO"
         android:imeSubtypeMode="keyboard"
-        android:label="Tastatură D&amp;Ted (Română)" />
+        android:isAsciiCapable="true"
+        android:label="Tastatură D&amp;Ted (Română)"
+        android:languageTag="ro-RO"
+        android:subtypeId="1001" />
     <subtype
+        android:imeSubtypeExtraValue="KeyboardLayoutSet=qwerty,AsciiCapable,EmojiCapable"
         android:imeSubtypeLocale="fr_FR"
         android:imeSubtypeMode="keyboard"
-        android:label="Clavier D&amp;Ted (Français)" />
+        android:isAsciiCapable="true"
+        android:label="Clavier D&amp;Ted (Français)"
+        android:languageTag="fr-FR"
+        android:subtypeId="1002" />
     <subtype
+        android:imeSubtypeExtraValue="KeyboardLayoutSet=qwerty,AsciiCapable,EmojiCapable"
         android:imeSubtypeLocale="en_US"
         android:imeSubtypeMode="keyboard"
-        android:label="D&amp;Ted Keyboard (English)" />
+        android:isAsciiCapable="true"
+        android:label="D&amp;Ted Keyboard (English)"
+        android:languageTag="en-US"
+        android:subtypeId="1003" />
 </input-method>

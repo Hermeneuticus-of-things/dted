@@ -30,6 +30,10 @@ jobs:
             -DCMAKE_CXX_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod" \
             -DWHISPER_CPP_DIR=/tmp/whisper.cpp
           cmake --build /tmp/build-android-arm64 --target dted_whisper -j$(nproc)
+          STRIP_BIN="$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name 'llvm-strip' | head -n 1)"
+          if [ -n "$STRIP_BIN" ]; then
+            "$STRIP_BIN" --strip-unneeded /tmp/build-android-arm64/libdted_whisper.so
+          fi
           mkdir -p /tmp/release-assets
           cp /tmp/build-android-arm64/libdted_whisper.so /tmp/release-assets/libdted_whisper-arm64-v8a.so
           ls -lh /tmp/release-assets/libdted_whisper-arm64-v8a.so
@@ -57,6 +61,7 @@ jobs:
           python3 /tmp/whisper.cpp/models/convert-h5-to-ggml.py /tmp/turbo-ro /tmp/openai-whisper /tmp/ggml-out
           QUANT_BIN="$(find /tmp/build-host/bin -maxdepth 1 -type f -name '*quantize*' | head -n 1)"
           echo "Using quantize binary: $QUANT_BIN"
+          "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-whisper-turbo-ro-q4_0.bin q4_0
           "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-whisper-turbo-ro-q5_0.bin q5_0
           "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-whisper-turbo-ro-q8_0.bin q8_0
           cd /tmp/release-assets

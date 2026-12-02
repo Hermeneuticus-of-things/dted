@@ -28,14 +28,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var activeModelBadge: TextView
     private lateinit var onboardingBanner: View
+    private lateinit var onboardingBannerText: TextView
+    private lateinit var btnOpenSetup: Button
     private lateinit var btnDictate: Button
     private lateinit var btnBubble: Button
     private lateinit var engine: LocalWhisperEngine
+    private var startDictateAfterMicGrant: Boolean = true
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            refreshModelBanner()
             if (granted) {
-                engine.start()
+                if (startDictateAfterMicGrant) {
+                    engine.start()
+                } else {
+                    Toast.makeText(this, "Permisiunea de microfon a fost acordată.", Toast.LENGTH_SHORT).show()
+                }
             } else {
                 statusText.text = "Permisiunea de microfon este necesară pentru dictare."
             }
@@ -65,6 +73,8 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         activeModelBadge = findViewById(R.id.activeModelBadge)
         onboardingBanner = findViewById(R.id.onboardingBanner)
+        onboardingBannerText = findViewById(R.id.onboardingBannerText)
+        btnOpenSetup = findViewById(R.id.btnOpenSetup)
         btnDictate = findViewById(R.id.btnDictate)
         btnBubble = findViewById(R.id.btnBubble)
 
@@ -123,7 +133,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btnSettings).setOnClickListener { openSettings() }
-        findViewById<Button>(R.id.btnOpenSetup).setOnClickListener { openSettings() }
+        btnOpenSetup.setOnClickListener { handleNextSetupStep() }
 
         findViewById<Button>(R.id.btnCopy).setOnClickListener {
             val text = editor.text.toString()
@@ -154,24 +164,101 @@ class MainActivity : AppCompatActivity() {
         btnBubble.setOnClickListener { toggleFloatingBubble() }
     }
 
+    private val modelProvisionListener: (AutoModelProvisioner.Snapshot) -> Unit = { snap ->
+        refreshModelBanner()
+        if (snap.state == AutoModelProvisioner.State.DOWNLOADING) {
+            statusText.text = snap.message
+        } else if (snap.state == AutoModelProvisioner.State.READY && !engine.isListening) {
+            statusText.text = getString(R.string.status_ready)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        AutoModelProvisioner.addListener(modelProvisionListener)
+        AutoModelProvisioner.ensureDefaultModelAsync(this)
         refreshModelBanner()
         refreshBubbleButton()
+    }
+
+    override fun onPause() {
+        AutoModelProvisioner.removeListener(modelProvisionListener)
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            refreshModelBanner()
+        }
     }
 
     private fun openSettings() {
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 
+    private fun handleNextSetupStep() {
+        val st = ImeSetupHelper.inspectStatus(this)
+        when (st.nextStep) {
+            ImeSetupHelper.SetupStep.ENABLE_IME -> ImeSetupHelper.openInputMethodSettings(this)
+            ImeSetupHelper.SetupStep.PICK_DEFAULT_IME -> ImeSetupHelper.openDefaultKeyboardPicker(this)
+            ImeSetupHelper.SetupStep.GRANT_MIC -> {
+                startDictateAfterMicGrant = false
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            ImeSetupHelper.SetupStep.DOWNLOAD_MODEL -> {
+                AutoModelProvisioner.ensureDefaultModelAsync(this, forceRetry = true)
+            }
+            ImeSetupHelper.SetupStep.READY -> openSettings()
+        }
+    }
+
     private fun refreshModelBanner() {
         val active = OfflineModelManager.findAnyInstalled(filesDir, DtedPrefs.getActiveModelId(this))
-        if (active != null) {
-            activeModelBadge.text = "${active.spec.shortName} · 100% local, 0% Google"
-            onboardingBanner.visibility = View.GONE
-        } else {
-            activeModelBadge.text = "Niciun model local instalat"
-            onboardingBanner.visibility = View.VISIBLE
+        val st = ImeSetupHelper.inspectStatus(this)
+        val snap = AutoModelProvisioner.currentSnapshot(this)
+
+        val imePart = when {
+            st.imeDefault -> "Tastatură implicită"
+            st.imeEnabled -> "Tastatură activată"
+            else -> "Tastatură neactivată"
+        }
+        val modelPart = when {
+            active != null -> active.spec.shortName
+            snap.state == AutoModelProvisioner.State.DOWNLOADING -> "Descărcare automată ${snap.percent}%"
+            else -> "Se pregătește modelul"
+        }
+        activeModelBadge.text = "$imePart · $modelPart · 100% local"
+
+        when (st.nextStep) {
+            ImeSetupHelper.SetupStep.ENABLE_IME -> {
+                onboardingBanner.visibility = View.VISIBLE
+                onboardingBannerText.text = "Pas 1/2: Activează Tastatura D&Ted în Android pentru a o folosi în orice aplicație."
+                btnOpenSetup.text = "1. Activează →"
+            }
+            ImeSetupHelper.SetupStep.PICK_DEFAULT_IME -> {
+                onboardingBanner.visibility = View.VISIBLE
+                onboardingBannerText.text = "Pas 2/2: Setează Tastatura D&Ted ca tastatură implicită (default)."
+                btnOpenSetup.text = "2. Setează default"
+            }
+            ImeSetupHelper.SetupStep.GRANT_MIC -> {
+                onboardingBanner.visibility = View.VISIBLE
+                onboardingBannerText.text = "Acordă permisiunea de microfon pentru dictarea vocală 100% locală."
+                btnOpenSetup.text = "Permite mic"
+            }
+            ImeSetupHelper.SetupStep.DOWNLOAD_MODEL -> {
+                onboardingBanner.visibility = View.VISIBLE
+                if (snap.state == AutoModelProvisioner.State.DOWNLOADING) {
+                    onboardingBannerText.text = snap.message.ifBlank { "Se descarcă automat modelul vocal de pe GitHub…" }
+                    btnOpenSetup.text = "${snap.percent}%"
+                } else {
+                    onboardingBannerText.text = "Modelul vocal se descarcă automat de pe GitHub (474 MB, offline)."
+                    btnOpenSetup.text = "Reîncearcă"
+                }
+            }
+            ImeSetupHelper.SetupStep.READY -> {
+                onboardingBanner.visibility = View.GONE
+            }
         }
     }
 
@@ -183,6 +270,7 @@ class MainActivity : AppCompatActivity() {
         if (granted) {
             engine.start()
         } else {
+            startDictateAfterMicGrant = true
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }

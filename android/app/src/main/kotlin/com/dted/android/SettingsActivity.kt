@@ -1,13 +1,13 @@
 package com.dted.android
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import android.provider.Settings
 import android.view.View
-import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -25,6 +25,16 @@ import java.util.concurrent.Executors
 
 class SettingsActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_REQUEST_MIC = "request_mic"
+    }
+
+    private lateinit var txtImeSetupStatus: TextView
+    private lateinit var btnSettingsEnableIme: Button
+    private lateinit var btnSettingsPickIme: Button
+    private lateinit var btnSettingsMicPerm: Button
+    private lateinit var txtAndroidCompatInfo: TextView
+    private lateinit var btnSettingsBattery: Button
     private lateinit var modelStatusText: TextView
     private lateinit var modelProgress: ProgressBar
     private lateinit var btnModelEekRo: Button
@@ -38,6 +48,43 @@ class SettingsActivity : AppCompatActivity() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     @Volatile
     private var isBusy: Boolean = false
+
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            refreshImeSetupUi()
+            Toast.makeText(
+                this,
+                if (granted) "Permisiunea de microfon a fost acordată!" else "Microfonul este necesar pentru dictare vocală.",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+
+    private val modelProvisionListener: (AutoModelProvisioner.Snapshot) -> Unit = { snap ->
+        when (snap.state) {
+            AutoModelProvisioner.State.DOWNLOADING -> {
+                modelProgress.visibility = View.VISIBLE
+                modelProgress.progress = snap.percent
+                modelStatusText.text = snap.message
+                btnModelEekRo.text = "${snap.percent}%"
+                btnModelEekRo.isEnabled = false
+            }
+            AutoModelProvisioner.State.READY -> {
+                modelProgress.visibility = View.GONE
+                btnModelEekRo.isEnabled = true
+                refreshModelsUi()
+                refreshImeSetupUi()
+            }
+            AutoModelProvisioner.State.ERROR -> {
+                modelProgress.visibility = View.GONE
+                modelStatusText.text = snap.message
+                btnModelEekRo.text = "Reîncearcă"
+                btnModelEekRo.isEnabled = true
+            }
+            AutoModelProvisioner.State.IDLE -> {
+                refreshModelsUi()
+            }
+        }
+    }
 
     private val importModelFilesLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -79,6 +126,13 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnBack).setOnClickListener { finish() }
 
+        txtImeSetupStatus = findViewById(R.id.txtImeSetupStatus)
+        btnSettingsEnableIme = findViewById(R.id.btnSettingsEnableIme)
+        btnSettingsPickIme = findViewById(R.id.btnSettingsPickIme)
+        btnSettingsMicPerm = findViewById(R.id.btnSettingsMicPerm)
+        txtAndroidCompatInfo = findViewById(R.id.txtAndroidCompatInfo)
+        btnSettingsBattery = findViewById(R.id.btnSettingsBattery)
+
         modelStatusText = findViewById(R.id.settingsModelStatus)
         modelProgress = findViewById(R.id.settingsModelProgress)
         btnModelEekRo = findViewById(R.id.btnModelEekRo)
@@ -112,15 +166,40 @@ class SettingsActivity : AppCompatActivity() {
             importModelFilesLauncher.launch(arrayOf("*/*"))
         }
 
-        findViewById<Button>(R.id.btnSettingsEnableIme).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        btnSettingsEnableIme.setOnClickListener {
+            ImeSetupHelper.openInputMethodSettings(this)
         }
-        findViewById<Button>(R.id.btnSettingsPickIme).setOnClickListener {
-            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
+        btnSettingsPickIme.setOnClickListener {
+            ImeSetupHelper.openDefaultKeyboardPicker(this)
+        }
+        btnSettingsMicPerm.setOnClickListener {
+            if (ImeSetupHelper.isMicPermissionGranted(this)) {
+                Toast.makeText(this, "Permisiunea de microfon este deja acordată.", Toast.LENGTH_SHORT).show()
+            } else {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+        btnSettingsBattery.setOnClickListener {
+            ImeSetupHelper.openBatterySettings(this)
+        }
+        findViewById<Button>(R.id.btnSettingsSubtypes).setOnClickListener {
+            ImeSetupHelper.openSubtypeSettings(this)
+        }
+        findViewById<Button>(R.id.btnSettingsAppInfo).setOnClickListener {
+            ImeSetupHelper.openAppDetailsSettings(this)
+        }
+        val btnCheckUpdate = findViewById<Button>(R.id.btnCheckAppUpdate)
+        val curVer = AndroidAppUpdater.currentInstalledVersion(this)
+        btnCheckUpdate.text = "Caută actualizări D&Ted (v$curVer)"
+        btnCheckUpdate.setOnClickListener {
+            checkAndInstallAppUpdate(btnCheckUpdate)
         }
         findViewById<Button>(R.id.btnSettingsAccessibility).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            ImeSetupHelper.openAccessibilitySettings(this)
+        }
+
+        if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !ImeSetupHelper.isMicPermissionGranted(this)) {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
 
         val chkCompact = findViewById<CheckBox>(R.id.chkCompactOnDictate)
@@ -417,6 +496,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         refreshThemeButtons()
+        refreshImeSetupUi()
         refreshModelsUi()
     }
 
@@ -429,8 +509,60 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AutoModelProvisioner.addListener(modelProvisionListener)
+        AutoModelProvisioner.ensureDefaultModelAsync(this)
+        refreshImeSetupUi()
         refreshModelsUi()
         refreshHardwareDiagnosticUi()
+    }
+
+    override fun onPause() {
+        AutoModelProvisioner.removeListener(modelProvisionListener)
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            refreshImeSetupUi()
+        }
+    }
+
+    private fun refreshImeSetupUi() {
+        val st = ImeSetupHelper.inspectStatus(this)
+        val oem = ImeSetupHelper.currentOemProfile()
+
+        btnSettingsEnableIme.text = if (st.imeEnabled) "✓ 1. Activată" else "1. Activează tastatura"
+        btnSettingsPickIme.text = if (st.imeDefault) "✓ 2. Implicită" else "2. Setează implicită"
+        btnSettingsMicPerm.text = if (st.micGranted) {
+            "✓ 3. Permisiune microfon acordată"
+        } else {
+            "3. Permite microfonul pentru dictare vocală"
+        }
+
+        txtImeSetupStatus.text = when (st.nextStep) {
+            ImeSetupHelper.SetupStep.ENABLE_IME ->
+                "Pas 1: Activează comutatorul «Tastatură D&Ted» în setările Android."
+            ImeSetupHelper.SetupStep.PICK_DEFAULT_IME ->
+                "Pas 2: Apasă «2. Setează implicită» și alege Tastatură D&Ted."
+            ImeSetupHelper.SetupStep.GRANT_MIC ->
+                "Pas 3: Acordă permisiunea de microfon pentru dictarea vocală locală."
+            ImeSetupHelper.SetupStep.DOWNLOAD_MODEL ->
+                "Tastatura este implicită. Motorul vocal se descarcă automat de pe GitHub…"
+            ImeSetupHelper.SetupStep.READY ->
+                "✓ Tastatură D&Ted implicită, microfon activ și model vocal gata 100% offline!"
+        }
+
+        btnSettingsBattery.text = if (st.batteryUnrestricted) {
+            "✓ Baterie fundal: Nerestricționată"
+        } else {
+            "Baterie fundal: Elimină restricțiile (${oem.vendorName})"
+        }
+        txtAndroidCompatInfo.text = buildString {
+            appendLine("Sistem: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${oem.vendorName} (${oem.romFamily})")
+            appendLine("Traseu tastatură: ${oem.keyboardSettingsPath}")
+            append(oem.backgroundTip)
+        }
     }
 
     private fun refreshHardwareDiagnosticUi() {
@@ -443,10 +575,12 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun refreshModelsUi() {
         val active = OfflineModelManager.findAnyInstalled(filesDir, DtedPrefs.getActiveModelId(this))
-        modelStatusText.text = if (active != null) {
-            "✓ Activ acum: ${active.spec.label}"
-        } else {
-            "Niciun model descărcat încă. Apasă Descarcă pe Whisper Turbo Q5_0 (547 MB)."
+        val snap = AutoModelProvisioner.currentSnapshot(this)
+        modelStatusText.text = when {
+            active != null -> "✓ Activ acum: ${active.spec.label}"
+            snap.state == AutoModelProvisioner.State.DOWNLOADING -> snap.message
+            snap.state == AutoModelProvisioner.State.ERROR -> snap.message
+            else -> "Se pregătește descărcarea automată Whisper Turbo RO Q4_0 (474 MB) de pe GitHub…"
         }
 
         updateModelButton(btnModelEekRo, OfflineModelManager.WHISPER_TURBO_CPP_Q5, active?.spec?.id)
@@ -457,10 +591,13 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateModelButton(btn: Button, spec: OfflineModelManager.ModelSpec, activeId: String?) {
         val installed = OfflineModelManager.isModelReady(filesDir, spec)
+        val snap = AutoModelProvisioner.currentSnapshot(this)
         btn.text = when {
             installed && spec.id == activeId -> "✓ Activ"
             installed -> "Folosește"
-            else -> "Descarcă"
+            snap.state == AutoModelProvisioner.State.DOWNLOADING -> "${snap.percent}%"
+            snap.state == AutoModelProvisioner.State.ERROR -> "Reîncearcă"
+            else -> "Automat"
         }
     }
 
@@ -473,7 +610,7 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, "Motor activ: ${spec.shortName}", Toast.LENGTH_SHORT).show()
             return
         }
-        startModelDownload(spec)
+        AutoModelProvisioner.ensureDefaultModelAsync(this, forceRetry = true)
     }
 
     private fun startModelDownload(spec: OfflineModelManager.ModelSpec) {
@@ -566,5 +703,46 @@ class SettingsActivity : AppCompatActivity() {
     private fun setButtonsEnabled(enabled: Boolean) {
         btnModelEekRo.isEnabled = enabled
         btnImportUsb.isEnabled = enabled
+    }
+
+    private fun checkAndInstallAppUpdate(btn: Button) {
+        val currentVer = AndroidAppUpdater.currentInstalledVersion(this)
+        btn.isEnabled = false
+        btn.text = "Verific actualizări pe GitHub…"
+        ioExecutor.execute {
+            try {
+                val latest = AndroidAppUpdater.fetchLatestAndroidRelease()
+                if (latest == null || !AndroidAppUpdater.isNewerVersion(latest.version, currentVer)) {
+                    runOnUiThread {
+                        btn.isEnabled = true
+                        btn.text = "✓ Ești la zi (v$currentVer)"
+                        Toast.makeText(this, "D&Ted Android v$currentVer este ultima versiune.", Toast.LENGTH_SHORT).show()
+                    }
+                    return@execute
+                }
+                runOnUiThread { btn.text = "Descarc v${latest.version}: 0%…" }
+                val apkFile = AndroidAppUpdater.downloadApk(this, latest) { pct ->
+                    runOnUiThread { btn.text = "Descarc v${latest.version}: $pct%…" }
+                }
+                runOnUiThread {
+                    btn.isEnabled = true
+                    btn.text = "Instalează v${latest.version}"
+                    val launched = AndroidAppUpdater.launchApkInstaller(this, apkFile)
+                    if (!launched) {
+                        Toast.makeText(
+                            this,
+                            "Permite instalarea din D&Ted, apoi apasă din nou pe «Instalează v${latest.version}».",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    btn.isEnabled = true
+                    btn.text = "Caută actualizări D&Ted (v$currentVer)"
+                    Toast.makeText(this, "Eroare verificare actualizare: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 }

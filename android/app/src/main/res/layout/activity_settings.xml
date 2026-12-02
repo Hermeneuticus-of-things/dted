@@ -42,6 +42,84 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <!-- Secțiunea 0: Configurare Tastatură implicită (orice Android) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@color/dted_panel"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tastatură implicită D&amp;Ted (orice Android)"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtImeSetupStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/dted_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSettingsEnableIme"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/dted_accent"
+                    android:text="1. Activează tastatura"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnSettingsPickIme"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="2. Setează implicită"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnSettingsMicPerm"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="3. Permite microfonul pentru dictare vocală"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <EditText
+                android:id="@+id/editImeTestBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_editor_paper"
+                android:hint="Atinge aici ca să testezi tastatura și dictarea D&amp;Ted…"
+                android:inputType="textCapSentences"
+                android:minHeight="42dp"
+                android:padding="10dp"
+                android:textColor="@color/dted_text"
+                android:textColorHint="@color/dted_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+
         <!-- Secțiunea 1: Temă -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -133,7 +211,7 @@
                 android:progressTint="@color/dted_accent"
                 android:visibility="gone" />
 
-            <!-- Motor unic: Whisper Turbo Q5_0 (whisper.cpp · beam=5, context continuu, 547 MB) -->
+            <!-- Motor unic: Whisper Turbo RO Q4_0 (descărcare automată de pe GitHub, ARM64 SDOT, 474 MB) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -150,7 +228,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Whisper Turbo RO Q5_0 (Fine-tuned RO · beam=5)"
+                        android:text="Whisper Turbo RO Q4_0 (Fine-tuned RO · rapid)"
                         android:textColor="@color/dted_text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -158,7 +236,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Weight-uri optimizate pe română (6,3% WER), whisper.cpp ARM64 NEON · 547 MB"
+                        android:text="Se descarcă automat de pe GitHub · ARM64 NEON+SDOT · 474 MB (100% offline)"
                         android:textColor="@color/dted_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -169,7 +247,7 @@
                     android:layout_height="wrap_content"
                     android:backgroundTint="@color/dted_accent"
                     android:minHeight="36dp"
-                    android:text="Descarcă"
+                    android:text="Automat"
                     android:textColor="@color/dted_on_accent"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -185,7 +263,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Secțiunea 3: Tastatură D&Ted & scriere în orice aplicație -->
+        <!-- Secțiunea 3: Opțiuni tastatură, ergonomie și compatibilitate Android -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -197,38 +275,10 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tastatură D&amp;Ted și dictare în orice aplicație"
+                android:text="Personalizare tastatură D&amp;Ted"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnSettingsEnableIme"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:backgroundTint="@color/dted_accent"
-                    android:text="1. Activează tastatura"
-                    android:textColor="@color/dted_on_accent"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnSettingsPickIme"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="2. Alege tastatura"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-            </LinearLayout>
 
             <Button
                 android:id="@+id/btnSettingsAccessibility"
@@ -609,8 +659,74 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Accelerare motor: CPU (6 nuclee · stabil)"
+                android:text="Execuție: CPU ARM64 NEON+SDOT"
                 android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <!-- Compatibilitate Android și Sistem (Samsung, Xiaomi, vivo, OPPO, Pixel, AOSP) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Compatibilitate Android și integrare sistem"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtAndroidCompatInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/dted_muted"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnSettingsBattery"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Baterie fundal: Elimină restricțiile OEM"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSettingsSubtypes"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Limbi sistem (RO/FR/EN)"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnSettingsAppInfo"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Detalii aplicație"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnCheckAppUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:backgroundTint="@color/dted_accent"
+                android:text="Caută actualizări aplicație (GitHub)"
+                android:textColor="@color/dted_on_accent"
                 android:textSize="12sp" />
 
             <!-- Panou diagnostic hardware și motor ASR (Secțiunea 6.5) -->
