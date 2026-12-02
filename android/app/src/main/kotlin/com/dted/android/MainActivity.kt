@@ -232,6 +232,13 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    override fun onStop() {
+        if (engine.isListening) {
+            engine.stop()
+        }
+        super.onStop()
+    }
+
     override fun onDestroy() {
         engine.stop()
         super.onDestroy()

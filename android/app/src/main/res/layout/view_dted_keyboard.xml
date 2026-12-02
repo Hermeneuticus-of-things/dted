@@ -159,7 +159,7 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Bara superioară minimalistă stil SwiftKey (36 dp: RO/FR/EN, Emoji, Clipboard, Cursor, NumPad, Setări, 🎤 mic) -->
+        <!-- Bara superioară minimalistă stil SwiftKey (36 dp: responsive cu weight — 0 tăieri în One-Handed!) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"
@@ -170,9 +170,10 @@
 
             <TextView
                 android:id="@+id/keyLang"
-                android:layout_width="36dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="RO"
@@ -182,9 +183,10 @@
 
             <TextView
                 android:id="@+id/keyEmojiPanel"
-                android:layout_width="34dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="😊"
@@ -192,9 +194,10 @@
 
             <TextView
                 android:id="@+id/keyClipboardPanel"
-                android:layout_width="34dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="📋"
@@ -202,9 +205,10 @@
 
             <TextView
                 android:id="@+id/keyCursorPanel"
-                android:layout_width="34dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="↔"
@@ -213,9 +217,10 @@
 
             <TextView
                 android:id="@+id/keyNumpadToggle"
-                android:layout_width="34dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="#"
@@ -225,9 +230,10 @@
 
             <TextView
                 android:id="@+id/keyUndoPhrase"
-                android:layout_width="34dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="↶"
@@ -236,9 +242,10 @@
 
             <TextView
                 android:id="@+id/keySettings"
-                android:layout_width="34dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="3dp"
+                android:layout_marginEnd="2dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="⚙"
@@ -247,25 +254,22 @@
 
             <TextView
                 android:id="@+id/keySwitchIme"
-                android:layout_width="32dp"
+                android:layout_width="0dp"
                 android:layout_height="32dp"
+                android:layout_marginEnd="3dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_key_action"
                 android:gravity="center"
                 android:text="🌐"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <!-- Buton mic, discret de dictare locală în dreapta -->
+            <!-- Buton discret de dictare locală în dreapta -->
             <TextView
                 android:id="@+id/keyDtedMic"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
-                android:minWidth="40dp"
+                android:minWidth="42dp"
                 android:background="@drawable/bg_key_accent"
                 android:gravity="center"
                 android:paddingStart="9dp"
