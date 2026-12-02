@@ -87,8 +87,25 @@ class KeyboardStateTest {
         assertEquals("1", state.longPressAlternate("q"))
 
         assertTrue(state.shouldShowDiacriticsRow())
+        assertFalse(state.shouldShowDiacriticsRow(dedicatedRowEnabled = false))
         assertEquals(KeyboardState.Language.EN, state.toggleLanguage())
         assertFalse(state.shouldShowDiacriticsRow())
         assertEquals("English · D&Ted", state.language.spaceLabel)
+    }
+
+    @Test
+    fun romanianLongPressVariantsAndCornerHintsMatchSpec() {
+        val state = KeyboardState()
+        assertEquals(listOf("ă", "â"), state.longPressVariants("a"))
+        assertEquals(listOf("Ă", "Â"), state.longPressVariants("A"))
+        assertEquals(listOf("î"), state.longPressVariants("i"))
+        assertEquals(listOf("ș"), state.longPressVariants("s"))
+        assertEquals(listOf("ț"), state.longPressVariants("t"))
+
+        assertEquals("ă", state.keyCornerHint("a"))
+        assertEquals("î", state.keyCornerHint("i"))
+        assertEquals("ș", state.keyCornerHint("s"))
+        assertEquals("ț", state.keyCornerHint("t"))
+        assertEquals(null, state.keyCornerHint("q"))
     }
 }

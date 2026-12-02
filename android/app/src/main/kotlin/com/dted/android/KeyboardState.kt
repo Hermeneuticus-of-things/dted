@@ -33,6 +33,14 @@ class KeyboardState {
         SPLIT("Split (Degete mari)"),
     }
 
+    enum class ErgonomicPreset(val label: String) {
+        SIMPLE("Simplă"),
+        FULL("Completă"),
+        ONE_HANDED("O mână"),
+        COMPACT("Compactă"),
+        CUSTOM("Personalizată"),
+    }
+
     var mode: Mode = Mode.LETTERS
         private set
 
@@ -64,8 +72,8 @@ class KeyboardState {
         return language
     }
 
-    fun shouldShowDiacriticsRow(): Boolean =
-        mode == Mode.LETTERS && (language == Language.RO || language == Language.FR)
+    fun shouldShowDiacriticsRow(dedicatedRowEnabled: Boolean = true): Boolean =
+        dedicatedRowEnabled && mode == Mode.LETTERS && (language == Language.RO || language == Language.FR)
 
     fun toggleMode() {
         mode = if (mode == Mode.LETTERS) Mode.SYMBOLS else Mode.LETTERS
@@ -98,26 +106,73 @@ class KeyboardState {
         "🌍" to listOf("🇷🇴", "🇫🇷", "🇬🇧", "🇪🇺", "☀️", "🌧️", "☕", "🍕", "🚗", "✈️", "🏠", "📱", "💻", "🎵", "📚", "🏆"),
     )
 
-    fun longPressAlternate(key: String): String? {
+    /**
+     * Variantele disponibile la apăsare prelungită + glisare pe literă.
+     * Pentru română: A -> [ă, â], I -> [î], S -> [ș], T -> [ț].
+     */
+    fun longPressVariants(key: String): List<String> {
+        if (key.isEmpty()) return emptyList()
         val lower = key.lowercase()
-        val alt = when (lower) {
-            "q" -> "1"
-            "w" -> "2"
-            "e" -> if (language == Language.FR) "é" else "3"
-            "r" -> "4"
-            "t" -> if (language == Language.RO) "ț" else "5"
-            "y" -> "6"
-            "u" -> if (language == Language.FR) "ù" else "7"
-            "i" -> if (language == Language.RO) "î" else "8"
-            "o" -> if (language == Language.FR) "ô" else "9"
-            "p" -> "0"
-            "a" -> if (language == Language.FR) "à" else "ă"
-            "s" -> "ș"
-            "c" -> "ç"
-            else -> null
-        } ?: return null
-        return if (key[0].isUpperCase()) alt.uppercase() else alt
+        val variants = when (language) {
+            Language.RO -> when (lower) {
+                "a" -> listOf("ă", "â")
+                "i" -> listOf("î")
+                "s" -> listOf("ș")
+                "t" -> listOf("ț")
+                "q" -> listOf("1")
+                "w" -> listOf("2")
+                "e" -> listOf("3")
+                "r" -> listOf("4")
+                "y" -> listOf("6")
+                "u" -> listOf("7")
+                "o" -> listOf("9")
+                "p" -> listOf("0")
+                else -> emptyList()
+            }
+            Language.FR -> when (lower) {
+                "e" -> listOf("é", "è", "ê", "ë")
+                "a" -> listOf("à", "â")
+                "c" -> listOf("ç")
+                "u" -> listOf("ù", "û")
+                "o" -> listOf("ô")
+                "i" -> listOf("î", "ï")
+                "q" -> listOf("1")
+                "w" -> listOf("2")
+                "r" -> listOf("4")
+                "t" -> listOf("5")
+                "y" -> listOf("6")
+                "p" -> listOf("0")
+                else -> emptyList()
+            }
+            Language.EN -> when (lower) {
+                "q" -> listOf("1")
+                "w" -> listOf("2")
+                "e" -> listOf("3")
+                "r" -> listOf("4")
+                "t" -> listOf("5")
+                "y" -> listOf("6")
+                "u" -> listOf("7")
+                "i" -> listOf("8")
+                "o" -> listOf("9")
+                "p" -> listOf("0")
+                "a" -> listOf("ă", "â")
+                "s" -> listOf("ș")
+                else -> emptyList()
+            }
+        }
+        if (variants.isEmpty()) return emptyList()
+        return if (key[0].isUpperCase()) variants.map { it.uppercase() } else variants
     }
+
+    /** Indiciu discret afișat în colțul tastei (ex. ă pe A, î pe I, ș pe S, ț pe T). */
+    fun keyCornerHint(key: String): String? {
+        val variants = longPressVariants(key)
+        if (variants.isEmpty()) return null
+        val first = variants.first()
+        return if (first.length == 1 && first[0].isLetter()) first else null
+    }
+
+    fun longPressAlternate(key: String): String? = longPressVariants(key).firstOrNull()
 
     fun onShiftTap(nowMs: Long = System.currentTimeMillis()) {
         if (mode != Mode.LETTERS) return

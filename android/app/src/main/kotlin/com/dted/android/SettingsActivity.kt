@@ -138,16 +138,97 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         val chkHaptic = findViewById<CheckBox>(R.id.chkHaptic)
-        chkHaptic.isChecked = DtedPrefs.isHapticEnabled(this)
+        val chkVisual = findViewById<CheckBox>(R.id.chkVisualFeedback)
+        val chkNumbers = findViewById<CheckBox>(R.id.chkNumberRow)
+        val chkDiacritics = findViewById<CheckBox>(R.id.chkDiacriticsRow)
+        val chkSuggestions = findViewById<CheckBox>(R.id.chkShowSuggestions)
+        val chkToolbar = findViewById<CheckBox>(R.id.chkShowToolbar)
+        val chkTbEmoji = findViewById<CheckBox>(R.id.chkTbEmoji)
+        val chkTbClipboard = findViewById<CheckBox>(R.id.chkTbClipboard)
+        val chkTbNumpad = findViewById<CheckBox>(R.id.chkTbNumpad)
+        val chkTbCursor = findViewById<CheckBox>(R.id.chkTbCursor)
+        val chkTbUndo = findViewById<CheckBox>(R.id.chkTbUndo)
+        val txtScale = findViewById<TextView>(R.id.txtScaleLabel)
+        val seekScale = findViewById<SeekBar>(R.id.seekScale)
+        val btnViewMode = findViewById<Button>(R.id.btnCycleViewMode)
+
+        var syncingControls = false
+        fun syncErgonomicControls() {
+            syncingControls = true
+            chkHaptic.isChecked = DtedPrefs.isHapticEnabled(this)
+            chkVisual.isChecked = DtedPrefs.isVisualKeyFeedbackEnabled(this)
+            chkNumbers.isChecked = DtedPrefs.isNumberRowEnabled(this)
+            chkDiacritics.isChecked = DtedPrefs.isDiacriticsRowEnabled(this)
+            chkSuggestions.isChecked = DtedPrefs.isSuggestionsBarEnabled(this)
+            chkToolbar.isChecked = DtedPrefs.isToolbarEnabled(this)
+            chkTbEmoji.isChecked = DtedPrefs.isToolbarEmojiEnabled(this)
+            chkTbClipboard.isChecked = DtedPrefs.isToolbarClipboardEnabled(this)
+            chkTbNumpad.isChecked = DtedPrefs.isToolbarNumpadEnabled(this)
+            chkTbCursor.isChecked = DtedPrefs.isToolbarCursorEnabled(this)
+            chkTbUndo.isChecked = DtedPrefs.isToolbarUndoEnabled(this)
+            val pct = DtedPrefs.getScalePercent(this)
+            seekScale.progress = (pct - 80).coerceIn(0, 55)
+            txtScale.text = "Mărime tastatură (Vector Resizable): $pct%"
+            btnViewMode.text = "Mod: ${DtedPrefs.getViewMode(this).label}"
+            syncingControls = false
+        }
+        syncErgonomicControls()
+
         chkHaptic.setOnCheckedChangeListener { _, checked ->
-            DtedPrefs.setHapticEnabled(this, checked)
+            if (!syncingControls) DtedPrefs.setHapticEnabled(this, checked)
+        }
+        chkVisual.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setVisualKeyFeedbackEnabled(this, checked)
+        }
+        chkNumbers.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) {
+                DtedPrefs.setNumberRowEnabled(this, checked)
+                DtedPrefs.setErgonomicPresetLabel(this, KeyboardState.ErgonomicPreset.CUSTOM)
+            }
+        }
+        chkDiacritics.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) {
+                DtedPrefs.setDiacriticsRowEnabled(this, checked)
+                DtedPrefs.setErgonomicPresetLabel(this, KeyboardState.ErgonomicPreset.CUSTOM)
+            }
+        }
+        chkSuggestions.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) {
+                DtedPrefs.setSuggestionsBarEnabled(this, checked)
+                DtedPrefs.setErgonomicPresetLabel(this, KeyboardState.ErgonomicPreset.CUSTOM)
+            }
+        }
+        chkToolbar.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) {
+                DtedPrefs.setToolbarEnabled(this, checked)
+                DtedPrefs.setErgonomicPresetLabel(this, KeyboardState.ErgonomicPreset.CUSTOM)
+            }
+        }
+        chkTbEmoji.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setToolbarEmojiEnabled(this, checked)
+        }
+        chkTbClipboard.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setToolbarClipboardEnabled(this, checked)
+        }
+        chkTbNumpad.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setToolbarNumpadEnabled(this, checked)
+        }
+        chkTbCursor.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setToolbarCursorEnabled(this, checked)
+        }
+        chkTbUndo.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setToolbarUndoEnabled(this, checked)
         }
 
-        val chkNumbers = findViewById<CheckBox>(R.id.chkNumberRow)
-        chkNumbers.isChecked = DtedPrefs.isNumberRowEnabled(this)
-        chkNumbers.setOnCheckedChangeListener { _, checked ->
-            DtedPrefs.setNumberRowEnabled(this, checked)
+        fun applyPresetUi(preset: KeyboardState.ErgonomicPreset) {
+            DtedPrefs.applyErgonomicPreset(this, preset)
+            syncErgonomicControls()
+            Toast.makeText(this, "Profil aplicat instant: ${preset.label}", Toast.LENGTH_SHORT).show()
         }
+        findViewById<Button>(R.id.btnPresetSimple).setOnClickListener { applyPresetUi(KeyboardState.ErgonomicPreset.SIMPLE) }
+        findViewById<Button>(R.id.btnPresetFull).setOnClickListener { applyPresetUi(KeyboardState.ErgonomicPreset.FULL) }
+        findViewById<Button>(R.id.btnPresetOneHanded).setOnClickListener { applyPresetUi(KeyboardState.ErgonomicPreset.ONE_HANDED) }
+        findViewById<Button>(R.id.btnPresetCompact).setOnClickListener { applyPresetUi(KeyboardState.ErgonomicPreset.COMPACT) }
 
         val chkGlide = findViewById<CheckBox>(R.id.chkGlideTyping)
         chkGlide.isChecked = DtedPrefs.isGlideEnabled(this)
@@ -167,13 +248,9 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.setIncognito(this, checked)
         }
 
-        val txtScale = findViewById<TextView>(R.id.txtScaleLabel)
-        val seekScale = findViewById<SeekBar>(R.id.seekScale)
-        val curPct = DtedPrefs.getScalePercent(this)
-        seekScale.progress = (curPct - 80).coerceIn(0, 55)
-        txtScale.text = "Mărime tastatură (Vector Resizable): $curPct%"
         seekScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (syncingControls) return
                 val pct = 80 + progress
                 txtScale.text = "Mărime tastatură (Vector Resizable): $pct%"
                 DtedPrefs.setScalePercent(this@SettingsActivity, pct)
@@ -192,7 +269,6 @@ class SettingsActivity : AppCompatActivity() {
             refreshLayoutBtn()
         }
 
-        val btnViewMode = findViewById<Button>(R.id.btnCycleViewMode)
         fun refreshViewModeBtn() { btnViewMode.text = "Mod: ${DtedPrefs.getViewMode(this).label}" }
         refreshViewModeBtn()
         btnViewMode.setOnClickListener {

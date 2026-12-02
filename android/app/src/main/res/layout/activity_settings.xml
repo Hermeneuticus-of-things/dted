@@ -335,17 +335,181 @@
                 android:id="@+id/chkHaptic"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Vibrație ușoară la apăsarea tastelor"
+                android:text="Vibrație ușoară la apăsarea tastelor (haptic)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkVisualFeedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Feedback vizual la atingerea tastelor"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <!-- Preseturi ergonomice rapide (stil SwiftKey) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Configurații ergonomice rapide (dictarea 🎤 rămâne permanentă)"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnPresetSimple"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:text="Simplă"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnPresetFull"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:text="Completă"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnPresetOneHanded"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:text="O mână"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnPresetCompact"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:text="Compactă"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Rânduri și butoane independente (se aplică imediat!) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Rânduri superioare opționale (se aplică instant)"
+                android:textColor="@color/dted_muted"
+                android:textSize="11sp" />
 
             <CheckBox
                 android:id="@+id/chkNumberRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Afișează permanent rândul de cifre (1–0)"
+                android:text="Rând permanent de cifre (1–0)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkDiacriticsRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Rând separat diacritice (opțional — deja pe A/I/S/T prin apăsare lungă)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkShowSuggestions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Bara de sugestii și predicții locale"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkShowToolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Bara superioară de instrumente (când e ascunsă, 🎤 trece pe rândul de jos)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="14dp">
+
+                <CheckBox
+                    android:id="@+id/chkTbEmoji"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Emoji 😊"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+
+                <CheckBox
+                    android:id="@+id/chkTbClipboard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Clipboard 📋"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+
+                <CheckBox
+                    android:id="@+id/chkTbNumpad"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="NumPad #"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="14dp">
+
+                <CheckBox
+                    android:id="@+id/chkTbCursor"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Cursor &amp; Resize ↔"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+
+                <CheckBox
+                    android:id="@+id/chkTbUndo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Undo frază ↶"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <CheckBox
                 android:id="@+id/chkGlideTyping"
