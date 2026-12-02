@@ -1,9 +1,9 @@
 {
   "program": {
-    "versiune": "0.6.16",
+    "versiune": "0.6.17",
     "url": "https://github.com/Hermeneuticus-of-things/dted/releases/latest/download/program.zip",
-    "sha256": "bb6b64a41eed37d29fa41ddd35c699d113dec3246e67c65a3d115a394f165f4f",
-    "dimensiune": 1558080
+    "sha256": "e40812142e122c590b5bbebaec6223ffa360286ebaf971ce05ac5b2f1cd90020",
+    "dimensiune": 1568086
   },
   "model": {
     "versiune": "whisper-turbo-ro-en-ct2"
