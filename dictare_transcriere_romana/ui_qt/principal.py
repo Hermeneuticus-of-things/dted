@@ -1563,6 +1563,13 @@ class Aplicatie(QMainWindow):
             self._timer_retea.start(60000)
         self._actualizeaza_indicator_retea()
         self._porneste_scurtaturile_globale()
+        if not hasattr(self, "_dictare_globala"):
+            try:
+                from .ui_dictare_globala import ControlerDictareGlobala
+
+                self._dictare_globala = ControlerDictareGlobala(self)
+            except Exception:
+                self._dictare_globala = None
         if not hasattr(self, "_urmaritor_dispozitive"):
             try:
                 self._urmaritor_dispozitive = dispozitive.UrmaritorDispozitive(
@@ -2085,6 +2092,11 @@ class Aplicatie(QMainWindow):
                         mic.opreste()
                 except Exception:
                     pass
+        if hasattr(self, "_dictare_globala") and self._dictare_globala is not None:
+            try:
+                self._dictare_globala.opreste()
+            except Exception:
+                pass
         if hasattr(self, "_urmaritor_dispozitive"):
             try:
                 self._urmaritor_dispozitive.opreste()

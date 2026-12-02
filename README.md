@@ -219,6 +219,11 @@ textul documentului sau căile personale de pe calculator.
 - **Interfață mai curată** — eliminată dublura „Internet pornit” din bara de jos, butonul roșu „● Dictează (F5)” are simbol alb curat, scala vumetrului dB se afișează complet, iar închiderea aplicației oprește imediat microfonul.
 - **Comenzi din linia de comandă vizibile în terminal** — `--verifica` și `--transcrie` afișează ieșirea direct în consolă și pe Windows.
 
+### 🆕 Ce e nou în v0.6.19
+
+- **Mod secundar „Dictare în orice aplicație” (Windows)** — activezi din Setări sau din pictograma din bara de sistem (system tray), ții apăsat tasta aleasă (implicit `F9`), vorbești în română, dai drumul, iar textul cu diacritice este scris direct în aplicația activă (Word, browser, email, Notepad), cu restaurarea automată a clipboard-ului și protecție pentru câmpurile de parolă.
+- **Indicator flotant discret** — arată *„● D&TED ascultă…”* / *„D&TED transcrie…”* fără să fure focusul de la fereastra în care scrii.
+
 ## Ce s-a făcut și ce urmează
 
 ### Deja disponibil
@@ -278,6 +283,6 @@ Testele rulează automat pe Windows și Linux la fiecare commit ·
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;TED v0.6.18 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
+<sub>D&amp;TED v0.6.19 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
 
 </div>

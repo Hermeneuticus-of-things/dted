@@ -573,6 +573,26 @@ class FereastraSetari(QDialog):
             "Scurtătură globală Ctrl+Alt+D pornește/oprește dictarea din orice program (cerința 53)",
             self.var_scurtaturi,
         )
+        self.var_dictare_globala = bool(getattr(self.config, "dictare_orice_aplicatie", False))
+        self._rand_da_nu(
+            card,
+            "var_dictare_globala",
+            "Mod secundar „Dictare în orice aplicație” (ții apăsat tasta globală, vorbești, scrie în aplicația activă)",
+            self.var_dictare_globala,
+        )
+        from .. import dictare_globala
+
+        rand_tasta = QHBoxLayout()
+        rand_tasta.addWidget(eticheta(card, "Tasta hold-to-talk (în orice aplicație):", "baza"))
+        self.combo_tasta_globala = QComboBox()
+        self.combo_tasta_globala.addItems(list(dictare_globala.TASTE_GLOBALE.keys()))
+        tasta_curenta = getattr(self.config, "tasta_dictare_globala", dictare_globala.TASTA_IMPLICITA)
+        idx_t = self.combo_tasta_globala.findText(tasta_curenta)
+        if idx_t >= 0:
+            self.combo_tasta_globala.setCurrentIndex(idx_t)
+        rand_tasta.addWidget(self.combo_tasta_globala)
+        rand_tasta.addStretch(1)
+        card.layout().addLayout(rand_tasta)
 
     # ------------------------------------------------------- parolă și criptare
 
@@ -1656,6 +1676,14 @@ class FereastraSetari(QDialog):
             pass
         try:
             self.config.scurtaturi_globale = self.var_scurtaturi
+        except (AttributeError,):
+            pass
+        try:
+            self.config.dictare_orice_aplicatie = self.var_dictare_globala
+            self.config.tasta_dictare_globala = self.combo_tasta_globala.currentText()
+            ctrl = getattr(self.aplicatie, "_dictare_globala", None)
+            if ctrl is not None:
+                ctrl.aplica_config()
         except (AttributeError,):
             pass
         try:
