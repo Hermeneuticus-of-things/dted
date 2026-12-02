@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "whisper.h"
@@ -29,7 +30,8 @@ Java_com_dted_android_WhisperCppBridge_nativeInit(
 
     struct whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;
-    cparams.flash_attn = true;
+    // Pe CPU ARM64, flash_attn = false evită fallback-ul lent și permite audio_ctx dinamic rapid
+    cparams.flash_attn = false;
 
     struct whisper_context* ctx = whisper_init_from_file_with_params(path.c_str(), cparams);
     return reinterpret_cast<jlong>(ctx);
@@ -77,13 +79,24 @@ Java_com_dted_android_WhisperCppBridge_nativeTranscribe(
     wparams.suppress_blank = true;
     wparams.suppress_nst = true;
     wparams.temperature = 0.0f;
-    wparams.temperature_inc = 0.2f;
+    // Fără bucle de retry la 6 temperaturi (evită latențe de 20+ secunde pe segmente cu zgomot)
+    wparams.temperature_inc = 0.0f;
     wparams.entropy_thold = 2.4f;
     wparams.logprob_thold = -1.0f;
+
+    // Context audio dinamic: encoderul procesează doar durata reală + 2s marjă (NU 30s fix!)
+    // 50 cadre/sec; rotunjit la multiplu de 64, minim 256, maxim 1500 (30s).
+    const float durationSec = static_cast<float>(nSamples) / 16000.0f;
+    int targetCtx = static_cast<int>((durationSec + 2.0f) * 50.0f);
+    targetCtx = ((targetCtx + 63) / 64) * 64;
+    targetCtx = std::clamp(targetCtx, 256, 1500);
+    wparams.audio_ctx = (targetCtx < 1400) ? targetCtx : 0;
 
     if (beamSize > 1) {
         wparams.beam_search.beam_size = beamSize;
         wparams.beam_search.patience = -1.0f;
+    } else {
+        wparams.greedy.best_of = 1;
     }
 
     if (!lang.empty() && lang != "auto") {
