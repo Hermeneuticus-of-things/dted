@@ -119,7 +119,13 @@ object RomanianTextProcessor {
         return result
     }
 
+    private val NON_LATIN_SCRIPT_RE = Regex("[\\u0400-\\u04FF\\u0370-\\u03FF\\u4E00-\\u9FFF\\u0600-\\u06FF]")
+
+    /** Respinge halucinațiile în alfabet chirilic / rusă / asiatic când utilizatorul dictează în RO/EN. */
+    fun containsForeignNonLatinScript(text: String): Boolean = NON_LATIN_SCRIPT_RE.containsMatchIn(text)
+
     fun processDictatedChunk(input: String, termsCsv: String = ""): String {
+        if (containsForeignNonLatinScript(input)) return ""
         val step1 = normalizeDiacritics(input)
         val step2 = applyCustomTerms(step1, termsCsv)
         val step3 = applyVoiceCommands(step2)
