@@ -108,4 +108,28 @@ class KeyboardStateTest {
         assertEquals("ț", state.keyCornerHint("t"))
         assertEquals(null, state.keyCornerHint("q"))
     }
+
+    @Test
+    fun fieldContextDetectionAdaptsForPhoneEmailAndUrl() {
+        assertEquals(
+            KeyboardState.Companion.FieldContext.NUMBER_OR_PHONE,
+            KeyboardState.detectFieldContext(InputType.TYPE_CLASS_PHONE),
+        )
+        assertEquals(
+            KeyboardState.Companion.FieldContext.NUMBER_OR_PHONE,
+            KeyboardState.detectFieldContext(InputType.TYPE_CLASS_NUMBER),
+        )
+        assertEquals(
+            KeyboardState.Companion.FieldContext.EMAIL,
+            KeyboardState.detectFieldContext(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
+        )
+        assertEquals(
+            KeyboardState.Companion.FieldContext.URI,
+            KeyboardState.detectFieldContext(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI),
+        )
+        assertEquals(
+            KeyboardState.Companion.FieldContext.TEXT,
+            KeyboardState.detectFieldContext(InputType.TYPE_CLASS_TEXT),
+        )
+    }
 }

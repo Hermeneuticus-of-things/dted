@@ -133,8 +133,14 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.setCompactOnDictate(this, checked)
         }
 
-        val chkHaptic = findViewById<CheckBox>(R.id.chkHaptic)
-        val chkVisual = findViewById<CheckBox>(R.id.chkVisualFeedback)
+        val btnHaptic = findViewById<Button>(R.id.btnCycleHaptic)
+        val btnVisual = findViewById<Button>(R.id.btnCycleVisualStyle)
+        val chkSound = findViewById<CheckBox>(R.id.chkSoundFeedback)
+        val txtSoundVol = findViewById<TextView>(R.id.txtSoundVolumeLabel)
+        val seekSoundVol = findViewById<SeekBar>(R.id.seekSoundVolume)
+        val txtLongPress = findViewById<TextView>(R.id.txtLongPressLabel)
+        val seekLongPress = findViewById<SeekBar>(R.id.seekLongPress)
+        val chkHighContrast = findViewById<CheckBox>(R.id.chkHighContrast)
         val chkNumbers = findViewById<CheckBox>(R.id.chkNumberRow)
         val chkDiacritics = findViewById<CheckBox>(R.id.chkDiacriticsRow)
         val chkSuggestions = findViewById<CheckBox>(R.id.chkShowSuggestions)
@@ -158,8 +164,20 @@ class SettingsActivity : AppCompatActivity() {
         var syncingControls = false
         fun syncErgonomicControls() {
             syncingControls = true
-            chkHaptic.isChecked = DtedPrefs.isHapticEnabled(this)
-            chkVisual.isChecked = DtedPrefs.isVisualKeyFeedbackEnabled(this)
+            btnHaptic.text = "Vibrație: ${DtedPrefs.getHapticLevel(this).label}"
+            val vs = DtedPrefs.getVisualStyle(this)
+            btnVisual.text = "Efect: ${vs.label.substringBefore(" (")}"
+            val soundOn = DtedPrefs.isSoundEnabled(this)
+            chkSound.isChecked = soundOn
+            val vol = DtedPrefs.getSoundVolumePercent(this)
+            seekSoundVol.progress = vol
+            seekSoundVol.isEnabled = soundOn
+            seekSoundVol.alpha = if (soundOn) 1f else 0.42f
+            txtSoundVol.text = "Volum sunet taste: $vol%"
+            val lpMs = DtedPrefs.getLongPressDelayMs(this).toInt()
+            seekLongPress.progress = (lpMs - 180).coerceIn(0, 320)
+            txtLongPress.text = "Durată apăsare prelungită (diacritice): $lpMs ms"
+            chkHighContrast.isChecked = DtedPrefs.isHighContrastEnabled(this)
             chkNumbers.isChecked = DtedPrefs.isNumberRowEnabled(this)
             chkDiacritics.isChecked = DtedPrefs.isDiacriticsRowEnabled(this)
             chkSuggestions.isChecked = DtedPrefs.isSuggestionsBarEnabled(this)
@@ -179,11 +197,48 @@ class SettingsActivity : AppCompatActivity() {
         }
         syncErgonomicControls()
 
-        chkHaptic.setOnCheckedChangeListener { _, checked ->
-            if (!syncingControls) DtedPrefs.setHapticEnabled(this, checked)
+        btnHaptic.setOnClickListener {
+            val all = FeedbackManager.HapticLevel.entries
+            val next = all[(all.indexOf(DtedPrefs.getHapticLevel(this)) + 1) % all.size]
+            DtedPrefs.setHapticLevel(this, next)
+            syncErgonomicControls()
+            FeedbackManager.performHaptic(this, it, FeedbackManager.HapticEvent.KEY_TAP)
         }
-        chkVisual.setOnCheckedChangeListener { _, checked ->
-            if (!syncingControls) DtedPrefs.setVisualKeyFeedbackEnabled(this, checked)
+        btnVisual.setOnClickListener {
+            val all = FeedbackManager.VisualStyle.entries
+            val next = all[(all.indexOf(DtedPrefs.getVisualStyle(this)) + 1) % all.size]
+            DtedPrefs.setVisualStyle(this, next)
+            syncErgonomicControls()
+            Toast.makeText(this, "Efect vizual: ${next.label}", Toast.LENGTH_SHORT).show()
+        }
+        chkSound.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) {
+                DtedPrefs.setSoundEnabled(this, checked)
+                syncErgonomicControls()
+                if (checked) FeedbackManager.performSound(this, FeedbackManager.HapticEvent.KEY_TAP)
+            }
+        }
+        seekSoundVol.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (syncingControls) return
+                txtSoundVol.text = "Volum sunet taste: $progress%"
+                DtedPrefs.setSoundVolumePercent(this@SettingsActivity, progress)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        seekLongPress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (syncingControls) return
+                val ms = 180L + progress
+                txtLongPress.text = "Durată apăsare prelungită (diacritice): $ms ms"
+                DtedPrefs.setLongPressDelayMs(this@SettingsActivity, ms)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        chkHighContrast.setOnCheckedChangeListener { _, checked ->
+            if (!syncingControls) DtedPrefs.setHighContrastEnabled(this, checked)
         }
         chkNumbers.setOnCheckedChangeListener { _, checked ->
             if (!syncingControls) {

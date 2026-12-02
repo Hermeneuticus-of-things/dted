@@ -255,6 +255,27 @@ class KeyboardState {
     }
 
     companion object {
+        enum class FieldContext { TEXT, NUMBER_OR_PHONE, EMAIL, URI }
+
+        fun detectFieldContext(inputType: Int): FieldContext {
+            val klass = inputType and InputType.TYPE_MASK_CLASS
+            if (klass == InputType.TYPE_CLASS_NUMBER || klass == InputType.TYPE_CLASS_PHONE) {
+                return FieldContext.NUMBER_OR_PHONE
+            }
+            if (klass == InputType.TYPE_CLASS_TEXT) {
+                val variation = inputType and InputType.TYPE_MASK_VARIATION
+                if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+                ) {
+                    return FieldContext.EMAIL
+                }
+                if (variation == InputType.TYPE_TEXT_VARIATION_URI) {
+                    return FieldContext.URI
+                }
+            }
+            return FieldContext.TEXT
+        }
+
         fun isPasswordInputType(inputType: Int): Boolean {
             val klass = inputType and InputType.TYPE_MASK_CLASS
             val variation = inputType and InputType.TYPE_MASK_VARIATION

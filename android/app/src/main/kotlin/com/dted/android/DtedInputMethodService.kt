@@ -70,6 +70,7 @@ class DtedInputMethodService : InputMethodService() {
     private var reviewBar: View? = null
     private var txtReviewStatus: TextView? = null
     private var keyMode: TextView? = null
+    private var keyComma: TextView? = null
     private var keyEnter: TextView? = null
     private var rowNumbers: LinearLayout? = null
     private var rowDiacritics: LinearLayout? = null
@@ -81,6 +82,8 @@ class DtedInputMethodService : InputMethodService() {
     private var activeAuxPanel: AuxPanelType = AuxPanelType.NONE
     private var emojiCategoryIndex: Int = 0
     private var isPasswordField: Boolean = false
+    private var isNoLearningField: Boolean = false
+    private var activeFieldContext: KeyboardState.Companion.FieldContext = KeyboardState.Companion.FieldContext.TEXT
     private var lastCommittedPhrase: String = ""
     private var lastAutoCorrection: Pair<String, String>? = null
     private var hasLiveComposing: Boolean = false
@@ -213,7 +216,20 @@ class DtedInputMethodService : InputMethodService() {
         reviewBar = view.findViewById(R.id.reviewBar)
         txtReviewStatus = view.findViewById(R.id.txtReviewStatus)
         keyMode = view.findViewById(R.id.keyMode)
+        keyComma = view.findViewById(R.id.keyComma)
         keyEnter = view.findViewById(R.id.keyEnter)
+
+        // Etichete accesibilitate TalkBack pentru comenzile principale
+        keyDtedMic?.contentDescription = "Dictare vocală locală D&Ted"
+        keyRow4Mic?.contentDescription = "Dictare vocală locală D&Ted"
+        keyLang?.contentDescription = "Schimbă limba tastaturii"
+        keyEmojiBtn?.contentDescription = "Panou Emoji"
+        keyClipboardBtn?.contentDescription = "Panou Clipboard"
+        keyCursorBtn?.contentDescription = "Panou Cursor și Redimensionare"
+        keyNumpadBtn?.contentDescription = "Tastatură numerică"
+        keyUndoBtn?.contentDescription = "Anulează ultima frază"
+        keySpace?.contentDescription = "Spațiu, glisează pentru cursor"
+        keyEnter?.contentDescription = "Enter"
         rowNumbers = view.findViewById(R.id.rowNumbers)
         rowDiacritics = view.findViewById(R.id.rowDiacritics)
         row1 = view.findViewById(R.id.row1)
@@ -266,14 +282,14 @@ class DtedInputMethodService : InputMethodService() {
             scheduleRebuildKeys()
         }
 
-        view.findViewById<TextView>(R.id.keyComma).apply {
+        keyComma?.apply {
             setOnClickListener {
-                haptic(it)
-                commitChar(",")
+                feedback(it, FeedbackManager.HapticEvent.KEY_TAP)
+                commitChar(text.toString().ifEmpty { "," })
             }
             // Apăsare lungă pe ',' deschide Setări (util mai ales în profilul Simplă, fără bară superioară!)
             setOnLongClickListener {
-                haptic(it)
+                feedback(it, FeedbackManager.HapticEvent.LONG_PRESS)
                 openSettingsFromIme()
                 true
             }
@@ -331,10 +347,23 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        activeAuxPanel = AuxPanelType.NONE
         syncPreferencesToState()
         applyToolbarAndRowConfig()
-        isPasswordField = KeyboardState.isPasswordInputType(info?.inputType ?: 0)
+        val inputType = info?.inputType ?: 0
+        val imeOpts = info?.imeOptions ?: 0
+        isPasswordField = KeyboardState.isPasswordInputType(inputType)
+        isNoLearningField = (imeOpts and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        activeFieldContext = KeyboardState.detectFieldContext(inputType)
+        activeAuxPanel = if (activeFieldContext == KeyboardState.Companion.FieldContext.NUMBER_OR_PHONE) {
+            AuxPanelType.NUMPAD
+        } else {
+            AuxPanelType.NONE
+        }
+        keyComma?.text = when (activeFieldContext) {
+            KeyboardState.Companion.FieldContext.EMAIL -> "@"
+            KeyboardState.Companion.FieldContext.URI -> "/"
+            else -> ","
+        }
         if (isPasswordField) {
             state.compactVoiceMode = false
             activeAuxPanel = AuxPanelType.NONE
@@ -626,6 +655,9 @@ class DtedInputMethodService : InputMethodService() {
         panel.addView(bottom, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)))
     }
 
+    private fun isPrivateContext(): Boolean =
+        isPasswordField || isNoLearningField || DtedPrefs.isIncognito(this)
+
     private fun handleSpaceTap() {
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(40, 0)?.toString().orEmpty()
@@ -642,9 +674,9 @@ class DtedInputMethodService : InputMethodService() {
                 return
             }
 
-            // 2. Autocorectare locală (cu posibilitate de Undo la Backspace)
+            // 2. Autocorectare locală (activă și în Incognito folosind doar dicționarul de bază; oprită doar la parole!)
             if (!isPasswordField && DtedPrefs.isAutoCorrectEnabled(this)) {
-                val learned = LocalDictionary.getLearnedWords(this)
+                val learned = if (isPrivateContext()) emptyList() else LocalDictionary.getLearnedWords(this)
                 val correction = LocalDictionary.bestAutoCorrection(lastWord, state.language, learned)
                 if (correction != null && correction != lastWord) {
                     ic.deleteSurroundingText(lastWord.length, 0)
@@ -652,12 +684,13 @@ class DtedInputMethodService : InputMethodService() {
                     lastAutoCorrection = lastWord to "$correction "
                     updateAutoShift()
                     updateSuggestions()
+                    showUndoAutocorrectPill(lastWord)
                     return
                 }
             }
 
-            // 3. Învățare locală (respectă Incognito și parole)
-            if (!isPasswordField) {
+            // 3. Învățare locală (respectă Incognito, parole și IME_FLAG_NO_PERSONALIZED_LEARNING)
+            if (!isPrivateContext()) {
                 LocalDictionary.learnWord(this, lastWord)
             }
         }
@@ -718,15 +751,37 @@ class DtedInputMethodService : InputMethodService() {
         }
     }
 
+    private fun showUndoAutocorrectPill(originalWord: String) {
+        if (!DtedPrefs.isSuggestionsBarEnabled(this) || sugViews.isEmpty()) return
+        sugViews[0].text = "↩ $originalWord"
+        sugViews[0].visibility = View.VISIBLE
+    }
+
     private fun applySuggestion(word: String) {
         val ic = currentInputConnection ?: return
+        feedback(suggestionsBar, FeedbackManager.HapticEvent.SUGGESTION_CONFIRM)
+        // Anulare rapidă a ultimei autocorecturi ("↩ original")
+        val auto = lastAutoCorrection
+        if (word.startsWith("↩ ") && auto != null) {
+            val (orig, replacedWithSpace) = auto
+            val before = ic.getTextBeforeCursor(replacedWithSpace.length, 0)?.toString().orEmpty()
+            if (before == replacedWithSpace) {
+                ic.deleteSurroundingText(replacedWithSpace.length, 0)
+                ic.commitText("$orig ", 1)
+                lastAutoCorrection = null
+                updateAutoShift()
+                updateKeyLabelsInPlace()
+                updateSuggestions()
+                return
+            }
+        }
         val before = ic.getTextBeforeCursor(32, 0)?.toString().orEmpty()
         val current = extractCurrentWord(before)
         if (current.isNotEmpty()) {
             ic.deleteSurroundingText(current.length, 0)
         }
         ic.commitText("$word ", 1)
-        if (!isPasswordField) LocalDictionary.learnWord(this, word)
+        if (!isPrivateContext()) LocalDictionary.learnWord(this, word)
         updateAutoShift()
         updateKeyLabelsInPlace()
         updateSuggestions()
@@ -1002,9 +1057,24 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun updateEnterLabel() {
-        keyEnter?.text = "↵"
+        val info = currentInputEditorInfo
+        val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val multiLine = ((info?.inputType ?: 0) and EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        val label = if (!multiLine) {
+            when (action) {
+                EditorInfo.IME_ACTION_SEARCH -> "🔍"
+                EditorInfo.IME_ACTION_SEND -> "➤"
+                EditorInfo.IME_ACTION_GO -> "→"
+                EditorInfo.IME_ACTION_NEXT -> "⇥"
+                EditorInfo.IME_ACTION_DONE -> "✓"
+                else -> "↵"
+            }
+        } else {
+            "↵"
+        }
+        keyEnter?.text = label
         keyEnter?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        btnCompactSend?.text = "↵"
+        btnCompactSend?.text = label
     }
 
     private fun updateLanguageUi() {
@@ -1056,8 +1126,32 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun haptic(view: View) {
-        if (DtedPrefs.isHapticEnabled(this)) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback(view, FeedbackManager.HapticEvent.KEY_TAP)
+    }
+
+    private fun feedback(view: View?, event: FeedbackManager.HapticEvent) {
+        FeedbackManager.performHaptic(this, view, event)
+        FeedbackManager.performSound(this, event)
+    }
+
+    private fun deletePreviousWord() {
+        val ic = currentInputConnection ?: return
+        if (hasLiveComposing) {
+            ic.finishComposingText()
+            hasLiveComposing = false
+            composingNeedsSpace = false
+        }
+        val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        if (before.isEmpty()) return
+        var i = before.length
+        while (i > 0 && before[i - 1].isWhitespace()) i--
+        while (i > 0 && !before[i - 1].isWhitespace()) i--
+        val toDelete = before.length - i
+        if (toDelete > 0) {
+            ic.deleteSurroundingText(toDelete, 0)
+            updateAutoShift()
+            updateKeyLabelsInPlace()
+            updateSuggestions()
         }
     }
 
@@ -1140,13 +1234,27 @@ class DtedInputMethodService : InputMethodService() {
         addKeyRow(r3, rows[2], keySp, isSplit)
 
         val backspaceView = makeKeyView("⌫", weight = 1.45f, isAction = true, textSp = keySp) {}
+        backspaceView.contentDescription = "Șterge (glisează spre stânga pentru un cuvânt întreg)"
+        var bsDownX = 0f
+        var bsSwipedWord = false
         backspaceView.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    haptic(v)
+                    bsDownX = event.rawX
+                    bsSwipedWord = false
+                    feedback(v, FeedbackManager.HapticEvent.DELETE)
                     deleteOneChar()
                     mainHandler.removeCallbacks(backspaceRepeater)
                     mainHandler.postDelayed(backspaceRepeater, 350L)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!bsSwipedWord && (bsDownX - event.rawX) >= dp(36)) {
+                        bsSwipedWord = true
+                        mainHandler.removeCallbacks(backspaceRepeater)
+                        feedback(v, FeedbackManager.HapticEvent.DELETE)
+                        deletePreviousWord()
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -1223,6 +1331,7 @@ class DtedInputMethodService : InputMethodService() {
             mainTv.setBackgroundResource(R.drawable.bg_key_normal)
             container = mainTv
         }
+        FeedbackManager.onKeyReleaseVisual(this, container)
 
         if (isLetterMode) {
             val base = label.lowercase()
@@ -1254,26 +1363,25 @@ class DtedInputMethodService : InputMethodService() {
                     downRawY = event.rawY
                     popupOpened = false
                     isGliding = false
-                    if (DtedPrefs.isVisualKeyFeedbackEnabled(this)) {
-                        v.alpha = 0.72f
-                    }
+                    val currentLabel = mainTv.text.toString()
+                    FeedbackManager.onKeyPressVisual(this, v, rootView, currentLabel)
                     if (glideEnabled) {
                         glidePoints.clear()
                         glidePoints.add(GlideTypingEngine.Point(fx, fy))
                     }
                     cancelPendingLongPress()
-                    val currentLabel = mainTv.text.toString()
                     val variants = state.longPressVariants(currentLabel)
                     if (variants.isNotEmpty()) {
                         val trigger = Runnable {
                             if (!isGliding) {
                                 popupOpened = true
-                                haptic(v)
+                                FeedbackManager.dismissKeyPreviewPopup()
+                                feedback(v, FeedbackManager.HapticEvent.LONG_PRESS)
                                 showDiacriticPopup(v, variants, downRawX)
                             }
                         }
                         pendingLongPressRunnable = trigger
-                        mainHandler.postDelayed(trigger, 260L)
+                        mainHandler.postDelayed(trigger, DtedPrefs.getLongPressDelayMs(this))
                     }
                     true
                 }
@@ -1285,6 +1393,7 @@ class DtedInputMethodService : InputMethodService() {
                     val moveDist = hypot((event.rawX - downRawX).toDouble(), (event.rawY - downRawY).toDouble())
                     if (glideEnabled && moveDist > dp(48)) {
                         cancelPendingLongPress()
+                        FeedbackManager.dismissKeyPreviewPopup()
                         isGliding = true
                     } else if (moveDist > dp(34)) {
                         cancelPendingLongPress()
@@ -1296,14 +1405,14 @@ class DtedInputMethodService : InputMethodService() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    v.alpha = 1.0f
+                    FeedbackManager.onKeyReleaseVisual(this, v)
                     cancelPendingLongPress()
                     if (popupOpened) {
                         val chosen = popupVariants.getOrNull(popupSelectedIndex)
                         dismissDiacriticPopup()
                         popupOpened = false
                         if (!chosen.isNullOrEmpty()) {
-                            haptic(v)
+                            feedback(v, FeedbackManager.HapticEvent.DIACRITIC_SELECT)
                             commitChar(chosen)
                         }
                     } else if (isGliding) {
@@ -1329,13 +1438,13 @@ class DtedInputMethodService : InputMethodService() {
                         }
                     } else {
                         glidePoints.clear()
-                        haptic(v)
+                        feedback(v, FeedbackManager.HapticEvent.KEY_TAP)
                         commitChar(mainTv.text.toString())
                     }
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    v.alpha = 1.0f
+                    FeedbackManager.onKeyReleaseVisual(this, v)
                     cancelPendingLongPress()
                     dismissDiacriticPopup()
                     popupOpened = false
@@ -1423,7 +1532,7 @@ class DtedInputMethodService : InputMethodService() {
         val newIdx = deltaSteps.coerceIn(0, popupVariants.lastIndex)
         if (newIdx != popupSelectedIndex) {
             popupSelectedIndex = newIdx
-            haptic(v)
+            feedback(v, FeedbackManager.HapticEvent.DIACRITIC_SELECT)
             popupOptionViews.forEachIndexed { idx, tv ->
                 applyPopupPillStyle(tv, selected = idx == popupSelectedIndex)
             }
