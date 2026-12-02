@@ -89,4 +89,19 @@ class OfflineEngineSupportTest {
         assertTrue(chunks.all { it.size <= 25 * sr })
         assertTrue(chunks.sumOf { it.size } == audio.size)
     }
+
+    @Test
+    fun liveMeterHasNoModelJargonAndReflectsVoiceState() {
+        val quiet = LocalWhisperEngine.formatLiveMeter(0.01f, isWriting = false, tick = 1)
+        val loud = LocalWhisperEngine.formatLiveMeter(0.75f, isWriting = false, tick = 3)
+        val writing = LocalWhisperEngine.formatLiveMeter(0.0f, isWriting = true, tick = 5)
+
+        for (s in listOf(quiet, loud, writing)) {
+            assertFalse("Nu trebuie să apară 'Whisper' în UI: $s", s.contains("whisper", ignoreCase = true))
+            assertFalse("Nu trebuie să apară 'Parakeet' în UI: $s", s.contains("parakeet", ignoreCase = true))
+        }
+        assertTrue(quiet.contains("Vorbește"))
+        assertTrue(loud.contains("Te aud"))
+        assertTrue(writing.contains("Scriu"))
+    }
 }

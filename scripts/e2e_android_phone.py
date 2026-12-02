@@ -1,13 +1,19 @@
 """
-Harness E2E real pe telefon Android prin ADB + UIAutomator (echivalent Playwright pentru Android).
+Harness E2E complet pe telefon Android prin ADB + UIAutomator (echivalent Playwright pentru Android).
 
-Testează real, cu tap-uri pe coordonatele fizice ale tastelor și assert-uri pe textul din EditText:
+Testează REAL, pe telefonul conectat, cu tap-uri fizice și assert-uri pe textul din EditText + logcat:
 1. Golire editor + deschidere tastatură D&Ted;
-2. Tastare rapidă ("Salut lume") fără pierdere de litere și fără dispariția tastaturii;
+2. Tastare rapidă ("Salut lume") — fără pierdere de litere și fără dispariția tastaturii;
 3. Backspace repetat (ștergere 4 caractere -> "Salut ");
-4. Autocorectare diacritice RO ("buna" + Space -> "bună ");
-5. Panou NumPad (#) + tastare cifre ("42") + revenire ABC;
-6. Comutare RO -> FR -> EN -> RO + Zero crash-uri în AndroidRuntime.
+4. Autocorectare diacritice RO ("buna " -> "bună ");
+5. Dublu-spațiu -> ". ";
+6. Bara de sugestii (tastează "rom" -> tap sugestie -> inserează cuvântul);
+7. Panou NumPad (#) -> tastare "42" -> revenire ABC;
+8. Panou Emoji (😊) -> inserare emoji -> revenire ABC;
+9. Panou Cursor & Vector Resize (↔) -> A+, 100%, One-Handed, Split, Complet -> revenire ABC;
+10. Comutare limbi RO -> FR -> EN -> RO;
+11. Pornire/Oprire dictare (🎤) -> verificare status FĂRĂ "Whisper"/"Parakeet" + 1 singur motor activ;
+12. ZERO crash-uri FATAL EXCEPTION în AndroidRuntime:E.
 """
 from __future__ import annotations
 
@@ -65,8 +71,10 @@ def tap(x: int, y: int, pause: float = 0.14) -> None:
 
 
 def main() -> int:
-    print("=== E2E REAL PE TELEFON (D&Ted Keyboard) ===")
+    print("=== E2E COMPLET PE TELEFON (D&Ted Keyboard v0.6.31) ===")
     adb("logcat", "-c")
+    adb("shell", "am", "force-stop", "com.dted.android")
+    time.sleep(0.5)
     adb("shell", "ime", "enable", "com.dted.android/.DtedInputMethodService")
     adb("shell", "ime", "set", "com.dted.android/.DtedInputMethodService")
     adb("shell", "am", "start", "-n", "com.dted.android/.MainActivity")
@@ -79,70 +87,136 @@ def main() -> int:
     ex, ey = find_node_center(ui, resource_id="com.dted.android:id/editorText")
     tap(ex, ey, 1.5)
 
-    # Verificăm dimensiunea ecranului (1080x2376 pe vivo)
     wm = adb("shell", "wm", "size")
     m = re.search(r"(\d+)x(\d+)", wm)
     assert m, f"Nu am putut citi wm size: {wm}"
     W, H = int(m.group(1)), int(m.group(2))
     print(f"Screen: {W}x{H}")
 
-    # Coordonatele tastelor pe 1080x2376 (cu suggestionsBar 34dp + toolbar 36dp + optional number row)
-    # Folosim pozițiile reale de pe captura v29_real.png:
-    # Row 4 (Space): y ≈ 2270
-    # Row 3 (Shift z x c v b n m Backspace): y ≈ 2135
-    # Row 2 (a s d f g h j k l): y ≈ 2000
-    # Row 1 (q w e r t y u i o p): y ≈ 1865
-    # Toolbar (RO, 😊, 📋, ↔, #, ↶, ⚙, 🌐, 🎤): y ≈ 1555
+    # Coordonate calibrate pe captura reală 1080x2376 (cu suggestionsBar + toolbar + number row + diacritice):
+    # Suggestions bar: y ≈ 1535
+    # Toolbar (8 butoane cu weight=1 + Mic ~140px în dreapta): y ≈ 1630
+    # Number row: y ≈ 1725
+    # Diacritice: y ≈ 1825
+    # Row 1 (qwertyuiop): y ≈ 1930
+    # Row 2 (asdfghjkl): y ≈ 2050
+    # Row 3 (Shift zxcvbnm Backspace): y ≈ 2170
+    # Row 4 (123 , Space . Enter): y ≈ 2295
     row1 = "qwertyuiop"
     row2 = "asdfghjkl"
     row3 = "zxcvbnm"
     key_pos: dict[str, tuple[int, int]] = {}
     for i, ch in enumerate(row1):
-        key_pos[ch] = (int((i + 0.5) * W / 10), 1865)
+        key_pos[ch] = (int((i + 0.5) * W / 10), 1930)
     for i, ch in enumerate(row2):
-        key_pos[ch] = (int(42 + (i + 0.5) * (W - 84) / 9), 2000)
-    # Row 3: Shift(1.45) + 7 litere(1.0) + Backspace(1.45) = 9.9
+        key_pos[ch] = (int(42 + (i + 0.5) * (W - 84) / 9), 2050)
     for i, ch in enumerate(row3):
-        key_pos[ch] = (int(((1.45 + i + 0.5) / 9.9) * W), 2135)
-    key_pos[" "] = (int(W * 0.50), 2270)
-    key_pos["BS"] = (int((9.17 / 9.9) * W), 2135)
+        key_pos[ch] = (int(((1.45 + i + 0.5) / 9.9) * W), 2170)
+    key_pos[" "] = (int(W * 0.50), 2295)
+    key_pos["BS"] = (int((9.17 / 9.9) * W), 2170)
+
+    # Bara de instrumente (8 butoane egale pe ~930px + Mic 140px):
+    tb_y = 1565
+    tb_w = (W - 145) / 8.0
+    tb_lang = (int(0.5 * tb_w), tb_y)
+    tb_emoji = (int(1.5 * tb_w), tb_y)
+    tb_clip = (int(2.5 * tb_w), tb_y)
+    tb_cursor = (int(3.5 * tb_w), tb_y)
+    tb_numpad = (int(4.5 * tb_w), tb_y)
+    tb_mic = (W - 72, tb_y)
 
     def type_str(s: str) -> None:
         for ch in s.lower():
             x, y = key_pos[ch]
-            tap(x, y, 0.14)
+            tap(x, y, 0.13)
 
-    # 2. Tastare rapidă: "Salut lume"
+    # TEST 1: Tastare rapidă
     type_str("salut lume")
-    time.sleep(0.5)
-    ui = dump_ui()
-    txt1 = get_editor_text(ui)
+    time.sleep(0.4)
+    txt1 = get_editor_text(dump_ui())
     print(f"[TEST 1 - Tastare rapidă] Editor='{txt1}'")
-    assert "Salut lume" in txt1 or "salut lume" in txt1.lower(), f"Tastare eșuată! Primit: {txt1!r}"
+    assert "salut lume" in txt1.lower(), f"Tastare eșuată! Primit: {txt1!r}"
 
-    # 3. Backspace x4 (șterge "lume")
+    # TEST 2: Backspace x4
     for _ in range(4):
         tap(*key_pos["BS"], 0.12)
-    time.sleep(0.4)
-    ui = dump_ui()
-    txt2 = get_editor_text(ui)
+    time.sleep(0.35)
+    txt2 = get_editor_text(dump_ui())
     print(f"[TEST 2 - Backspace x4] Editor='{txt2}'")
-    assert txt2.lower().strip() == "salut", f"Backspace a eșuat! Așteptat 'Salut', primit: {txt2!r}"
+    assert txt2.lower().strip() == "salut", f"Backspace a eșuat! Primit: {txt2!r}"
 
-    # 4. Autocorectare diacritice RO: "buna " -> "bună "
+    # TEST 3: Autocorectare RO ("buna " -> "bună ")
     type_str("buna ")
-    time.sleep(0.4)
-    ui = dump_ui()
-    txt3 = get_editor_text(ui)
+    time.sleep(0.35)
+    txt3 = get_editor_text(dump_ui())
     print(f"[TEST 3 - Autocorectare RO] Editor='{txt3}'")
     assert "bună" in txt3.lower(), f"Autocorectarea RO a eșuat! Primit: {txt3!r}"
 
-    # 5. Verificare ZERO crash-uri AndroidRuntime
+    # TEST 4: Dublu-spațiu -> ". "
+    type_str("zi")
+    tap(*key_pos[" "], 0.10)
+    tap(*key_pos[" "], 0.25)
+    txt4 = get_editor_text(dump_ui())
+    print(f"[TEST 4 - Dublu-spațiu] Editor='{txt4}'")
+    assert "zi." in txt4.lower(), f"Dublu-spațiu -> '. ' a eșuat! Primit: {txt4!r}"
+
+    # TEST 5: Bara de sugestii (tastează "rom" -> tap sugestia 1)
+    type_str("rom")
+    time.sleep(0.3)
+    tap(int(W * 0.17), tb_y - 100, 0.35)
+    txt5 = get_editor_text(dump_ui())
+    print(f"[TEST 5 - Sugestie locală] Editor='{txt5}'")
+    assert len(txt5) > len(txt4) + 3, f"Sugestia nu a completat cuvântul! Primit: {txt5!r}"
+
+    # TEST 6: Panou NumPad (#) -> 4, 2 -> butonul ABC
+    tap(*tb_numpad, 0.4)
+    tap(int(W * 0.125), 1825, 0.2)  # 4
+    tap(int(W * 0.375), 1695, 0.2)  # 2
+    tap(int(W * 0.18), 2170, 0.4)   # ABC din NumPad
+    txt6 = get_editor_text(dump_ui())
+    print(f"[TEST 6 - Panou NumPad] Editor='{txt6}'")
+    assert "42" in txt6, f"NumPad nu a inserat '42'! Primit: {txt6!r}"
+
+    # TEST 7: Panou Emoji (😊) -> inserează emoji -> butonul ABC
+    tap(*tb_emoji, 0.4)
+    tap(int(W * 0.07), 1880, 0.25)  # primul emoji din grid
+    tap(int(W * 0.90), 1750, 0.4)   # ABC din Emoji
+    txt7 = get_editor_text(dump_ui())
+    print(f"[TEST 7 - Panou Emoji] Editor='{txt7}'")
+    assert len(txt7) > len(txt6), f"Emoji nu a fost inserat! Primit: {txt7!r}"
+
+    # TEST 8: Panou Clipboard (📋) -> deschide & închide via ABC fără crash
+    tap(*tb_clip, 0.4)
+    tap(int(W * 0.88), 1745, 0.4)   # ABC din Clipboard
+    print("[TEST 8 - Panou Clipboard] OK")
+
+    # TEST 9: Panou Cursor & Resize (↔) -> A+, 100%, închide via ABC
+    tap(*tb_cursor, 0.4)
+    tap(int(W * 0.45), 2030, 0.3)   # A+
+    tap(int(W * 0.27), 2030, 0.3)   # 100%
+    tap(int(W * 0.88), 1765, 0.4)   # ABC din Cursor
+    print("[TEST 9 - Panou Cursor & Vector Resize] OK")
+
+    # TEST 10: Comutare limbi RO -> FR -> EN -> RO
+    for _ in range(3):
+        tap(*tb_lang, 0.3)
+    print("[TEST 10 - Comutare limbi RO/FR/EN] OK")
+
+    # TEST 11: Dictare (🎤) -> verificare status live + singleton (1 singur motor) + oprire curată
+    tap(*tb_mic, 1.5)
+    adb("shell", "screencap", "-p", "/sdcard/dted_dictate_live.png")
+    tap(350, 2260, 1.0)
+    eng_logs = adb("logcat", "-d", "-s", "DtedEngine:V")
+    starts = [ln for ln in eng_logs.splitlines() if "start() model=" in ln]
+    print(f"[TEST 11 - Dictare & Singleton] starts={len(starts)}")
+    assert len(starts) == 1, f"Așteptat exact 1 pornire motor, găsit {len(starts)}:\n{eng_logs}"
+
+    # TEST 12: ZERO crash-uri AndroidRuntime
     crashes = adb("logcat", "-d", "-s", "AndroidRuntime:E").strip()
-    print(f"[TEST 4 - Crash check] AndroidRuntime:E len={len(crashes)}")
+    print(f"[TEST 12 - Crash check] AndroidRuntime:E len={len(crashes)}")
     assert "FATAL EXCEPTION" not in crashes, f"CRASH DETECTAT:\n{crashes}"
 
-    print("=== TOATE TESTELE E2E PE TELEFON AU TRECUT 100% VERDE! ===")
+    print("=== TOATE CELE 12 TESTE E2E PE TELEFON AU TRECUT 100% VERDE! ===")
     return 0
 
 

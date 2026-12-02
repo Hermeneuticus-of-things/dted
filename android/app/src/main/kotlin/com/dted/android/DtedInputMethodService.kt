@@ -73,6 +73,8 @@ class DtedInputMethodService : InputMethodService() {
     private var isPasswordField: Boolean = false
     private var lastCommittedPhrase: String = ""
     private var lastAutoCorrection: Pair<String, String>? = null
+    private var hasLiveComposing: Boolean = false
+    private var composingNeedsSpace: Boolean = false
 
     // Referințe in-place pentru actualizare rapidă de Shift FĂRĂ removeAllViews()!
     private val letterKeyBindings = mutableListOf<Pair<TextView, String>>() // TextView -> base lowercase char
@@ -95,11 +97,12 @@ class DtedInputMethodService : InputMethodService() {
         super.onCreate()
         engine = LocalWhisperEngine(
             context = this,
-            onPartial = { partial ->
-                if (partial.isNotEmpty()) showStatusBar(partial)
+            onPartial = { raw ->
+                applyLivePartial(raw)
             },
             onFinal = { raw ->
                 if (RomanianTextProcessor.isUndoCommand(raw)) {
+                    clearLiveComposing()
                     undoLastPhrase()
                     showStatusBar("Ultima frază a fost ștearsă.")
                     scheduleHideStatusIfIdle()
@@ -108,21 +111,23 @@ class DtedInputMethodService : InputMethodService() {
                 val cleaned = RomanianTextProcessor.processDictatedChunk(raw, DtedPrefs.getTerms(this))
                 if (cleaned.isNotEmpty()) {
                     commitDictatedText(cleaned)
+                } else {
+                    clearLiveComposing()
                 }
             },
             onStatus = { status ->
-                val listening = engine?.isListening == true
-                if (listening || status.startsWith("Transcriu") || status.startsWith("Descarcă") ||
-                    status.startsWith("Eroare") || status.startsWith("Microfonul")
-                ) {
-                    showStatusBar(status)
-                } else {
+                if (status.isBlank()) {
                     hideStatusBar()
+                } else {
+                    showStatusBar(status)
                 }
             },
             onStateChanged = { active ->
                 if (active && DtedPrefs.isCompactOnDictate(this)) {
                     state.compactVoiceMode = true
+                }
+                if (!active) {
+                    // Composing-ul rămas se va rezolva la flush-ul final din stop()
                 }
                 updateCompactModeVisibility()
                 updateMicVisual(active, 0)
@@ -295,6 +300,8 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         mainHandler.removeCallbacks(backspaceRepeater)
+        hasLiveComposing = false
+        composingNeedsSpace = false
         if (engine?.isListening == true) {
             engine?.stop()
         }
@@ -349,15 +356,23 @@ class DtedInputMethodService : InputMethodService() {
         updateAuxPanelVisibility()
     }
 
+    private var cachedLettersHeight: Int = 0
+
     private fun updateAuxPanelVisibility() {
         val panel = auxPanel ?: return
         if (activeAuxPanel == AuxPanelType.NONE) {
             panel.visibility = View.GONE
             lettersFrame?.visibility = View.VISIBLE
+            updateSuggestions()
             return
         }
+        val lh = lettersFrame?.height ?: 0
+        if (lh > 0) cachedLettersHeight = lh
         lettersFrame?.visibility = View.GONE
         panel.visibility = View.VISIBLE
+        if (cachedLettersHeight > 0) {
+            panel.minimumHeight = cachedLettersHeight
+        }
         panel.removeAllViews()
         when (activeAuxPanel) {
             AuxPanelType.EMOJI -> buildEmojiPanel(panel)
@@ -366,6 +381,7 @@ class DtedInputMethodService : InputMethodService() {
             AuxPanelType.NUMPAD -> buildNumpadPanel(panel)
             AuxPanelType.NONE -> {}
         }
+        updateSuggestions()
     }
 
     private fun buildEmojiPanel(panel: LinearLayout) {
@@ -492,16 +508,19 @@ class DtedInputMethodService : InputMethodService() {
         r3.addView(makeKeyView("A−", 1f, true, textSp = 13f) {
             DtedPrefs.setScalePercent(this, pct - 5)
             applyViewModeAndScale()
+            scheduleRebuildKeys()
             updateAuxPanelVisibility()
         })
         r3.addView(makeKeyView("$pct%", 1f, false, textSp = 12f) {
             DtedPrefs.setScalePercent(this, 100)
             applyViewModeAndScale()
+            scheduleRebuildKeys()
             updateAuxPanelVisibility()
         })
         r3.addView(makeKeyView("A+", 1f, true, textSp = 13f) {
             DtedPrefs.setScalePercent(this, pct + 5)
             applyViewModeAndScale()
+            scheduleRebuildKeys()
             updateAuxPanelVisibility()
         })
         r3.addView(makeKeyView(state.viewMode.label.take(10), 1.6f, true, textSp = 11f) {
@@ -596,13 +615,13 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun updateSuggestions() {
         val bar = suggestionsBar ?: return
-        // Păstrăm suggestionsBar MEREU vizibilă (înălțime fixă 34dp) ca tastatura să NU sară!
-        if (state.compactVoiceMode || activeAuxPanel != AuxPanelType.NONE) {
+        // Păstrăm suggestionsBar MEREU vizibilă (înălțime fixă 34dp) ca bara de instrumente să NU sară niciodată!
+        if (state.compactVoiceMode) {
             bar.visibility = View.GONE
             return
         }
         bar.visibility = View.VISIBLE
-        if (isPasswordField || DtedPrefs.isIncognito(this)) {
+        if (activeAuxPanel != AuxPanelType.NONE || isPasswordField || DtedPrefs.isIncognito(this)) {
             for (sv in sugViews) {
                 sv.text = ""
                 sv.visibility = View.INVISIBLE
@@ -677,9 +696,40 @@ class DtedInputMethodService : InputMethodService() {
         if (e.isListening) e.stop() else e.start()
     }
 
+    private fun applyLivePartial(raw: String) {
+        val ic = currentInputConnection
+        if (raw.isBlank()) {
+            clearLiveComposing()
+            return
+        }
+        val cleaned = RomanianTextProcessor.processDictatedChunk(raw, DtedPrefs.getTerms(this))
+        if (cleaned.isEmpty()) return
+        if (ic != null) {
+            if (!hasLiveComposing) {
+                val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+                composingNeedsSpace = before.isNotEmpty() && !before.last().isWhitespace() &&
+                    !cleaned.startsWith("\n") && cleaned.first() !in ".,;:!?)"
+            }
+            val preview = (if (composingNeedsSpace) " " else "") + cleaned
+            ic.setComposingText(preview, 1)
+            hasLiveComposing = true
+        }
+        showStatusBar("✎ $cleaned")
+    }
+
+    private fun clearLiveComposing() {
+        if (hasLiveComposing) {
+            currentInputConnection?.setComposingText("", 1)
+            hasLiveComposing = false
+            composingNeedsSpace = false
+        }
+    }
+
     private fun commitDictatedText(chunk: String) {
         val ic = currentInputConnection
         if (ic == null) {
+            hasLiveComposing = false
+            composingNeedsSpace = false
             Log.w("DtedIME", "commitDictatedText: currentInputConnection is NULL, trying Accessibility fallback")
             val typed = DtedAccessibilityService.instance?.commitText(chunk) == true
             if (!typed) {
@@ -690,11 +740,17 @@ class DtedInputMethodService : InputMethodService() {
             }
             return
         }
-        val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
-        val needsSpace = before.isNotEmpty() && !before.last().isWhitespace() &&
-            !chunk.startsWith("\n") && chunk.first() !in ".,;:!?)"
+        val needsSpace = if (hasLiveComposing) {
+            composingNeedsSpace
+        } else {
+            val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+            before.isNotEmpty() && !before.last().isWhitespace() &&
+                !chunk.startsWith("\n") && chunk.first() !in ".,;:!?)"
+        }
         val toCommit = (if (needsSpace) " " else "") + chunk
         val ok = ic.commitText(toCommit, 1)
+        hasLiveComposing = false
+        composingNeedsSpace = false
         Log.i("DtedIME", "commitDictatedText ok=$ok len=${toCommit.length}")
         lastCommittedPhrase = toCommit
         updateAutoShift()
@@ -736,6 +792,11 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun commitChar(ch: String) {
         val ic = currentInputConnection ?: return
+        if (hasLiveComposing) {
+            ic.finishComposingText()
+            hasLiveComposing = false
+            composingNeedsSpace = false
+        }
         lastAutoCorrection = null
         ic.commitText(ch, 1)
         if (ch == " " || ch == ".") {
@@ -749,6 +810,11 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun deleteOneChar() {
         val ic = currentInputConnection ?: return
+        if (hasLiveComposing) {
+            ic.finishComposingText()
+            hasLiveComposing = false
+            composingNeedsSpace = false
+        }
         lastAutoCorrection = null
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
@@ -762,6 +828,11 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun handleEnter() {
         val ic = currentInputConnection ?: return
+        if (hasLiveComposing) {
+            ic.finishComposingText()
+            hasLiveComposing = false
+            composingNeedsSpace = false
+        }
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val multiLine = ((info?.inputType ?: 0) and EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE) != 0
@@ -777,7 +848,7 @@ class DtedInputMethodService : InputMethodService() {
         } else {
             ic.commitText("\n", 1)
             updateAutoShift()
-            scheduleRebuildKeys()
+            updateKeyLabelsInPlace()
         }
         updateSuggestions()
     }
