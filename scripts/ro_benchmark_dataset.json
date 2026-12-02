@@ -1,0 +1,101 @@
+[
+  {
+    "id": "DIA-01",
+    "category": "diacritice_doom3",
+    "prompt": "Rescrie propoziția adăugând diacriticele românești corecte (doar propoziția, fără explicații): El a spus ca va veni maine dimineata la scoala.",
+    "must_contain": ["că", "mâine", "dimineața", "școală"]
+  },
+  {
+    "id": "DIA-02",
+    "category": "diacritice_doom3",
+    "prompt": "Rescrie propoziția adăugând diacriticele corecte (doar propoziția): Am mancat un peste proaspat, apoi am trecut peste pod.",
+    "must_contain": ["mâncat", "pește", "proaspăt", "peste pod"]
+  },
+  {
+    "id": "DIA-03",
+    "category": "diacritice_doom3",
+    "prompt": "Rescrie propoziția adăugând diacriticele corecte (doar propoziția): Mai Ioane, nu mai pleca asa repede!",
+    "must_contain": ["Măi", "nu mai", "așa"]
+  },
+  {
+    "id": "DIA-04",
+    "category": "diacritice_doom3",
+    "prompt": "Rescrie propoziția corect conform DOOM 3 (doar propoziția): Nu am vazut nici un om si sint sigur ca va fii bine.",
+    "must_contain": ["văzut", "niciun", "sunt", "va fi"],
+    "must_not_contain": ["nici un", "sînt", "va fii"]
+  },
+  {
+    "id": "DIA-05",
+    "category": "diacritice_doom3",
+    "prompt": "Rescrie propoziția adăugând diacriticele corecte (doar propoziția): Fata sta fata in fata cu profesoara ei.",
+    "must_contain": ["față în față"]
+  },
+  {
+    "id": "DIA-06",
+    "category": "diacritice_doom3",
+    "prompt": "Rescrie propoziția corect conform DOOM 3 (doar propoziția): Trebuie sa fii atent si sa nu fii trist.",
+    "must_contain": ["să fii atent", "să nu fi trist"]
+  },
+  {
+    "id": "GRM-01",
+    "category": "gramatica_grile",
+    "prompt": "Alege varianta corectă gramatical (scrie doar litera A sau B): A) Am văzut pe Maria ieri. B) Am văzut-o pe Maria ieri.",
+    "expected_choice": "B"
+  },
+  {
+    "id": "GRM-02",
+    "category": "gramatica_grile",
+    "prompt": "Alege varianta corectă gramatical (scrie doar litera A sau B): A) Cartea care am citit-o este bună. B) Cartea pe care am citit-o este bună.",
+    "expected_choice": "B"
+  },
+  {
+    "id": "GRM-03",
+    "category": "gramatica_grile",
+    "prompt": "Alege varianta corectă gramatical (scrie doar litera A sau B): A) Prietenul a cărui mașină s-a stricat. B) Prietenul al cărui mașină s-a stricat.",
+    "expected_choice": "A"
+  },
+  {
+    "id": "GRM-04",
+    "category": "gramatica_grile",
+    "prompt": "Alege varianta corectă gramatical conform DOOM 3 (scrie doar litera A sau B): A) Membri comisiei au votat. B) Membrii comisiei au votat.",
+    "expected_choice": "B"
+  },
+  {
+    "id": "GRM-05",
+    "category": "gramatica_grile",
+    "prompt": "Alege varianta corectă gramatical (scrie doar litera A sau B): A) Mi-ar plăcea să mergem. B) Mi-ar place să mergem.",
+    "expected_choice": "A"
+  },
+  {
+    "id": "GRM-06",
+    "category": "gramatica_grile",
+    "prompt": "Alege varianta corectă gramatical (scrie doar litera A sau B): A) Datorită furtunii, drumul a fost blocat. B) Din cauza furtunii, drumul a fost blocat.",
+    "expected_choice": "B"
+  },
+  {
+    "id": "STY-01",
+    "category": "punctuatie_stil",
+    "prompt": "Adaugă virgulele corecte în propoziție (doar propoziția): Vreau sa vin dar nu am timp insa voi incerca maine.",
+    "must_contain": [", dar", ", însă"]
+  },
+  {
+    "id": "STY-02",
+    "category": "punctuatie_stil",
+    "prompt": "Adaugă punctuația corectă pentru vocativ (doar propoziția): Ioane vino repede acasa!",
+    "must_contain": ["Ioane,"]
+  },
+  {
+    "id": "STY-03",
+    "category": "punctuatie_stil",
+    "prompt": "Reformulați formal (pentru un e-mail oficial, maxim 2 propoziții, în română corectă cu diacritice): Salut, trimite-mi si mie actele alea azi ca am nevoie urgent.",
+    "must_contain": ["ă", "ș"],
+    "min_words": 8
+  },
+  {
+    "id": "STY-04",
+    "category": "punctuatie_stil",
+    "prompt": "Rezumă într-o singură propoziție clară în limba română corectă: Aplicația D&Ted rulează recunoașterea vocală complet local pe dispozitiv, fără servicii Google și fără a trimite textul utilizatorului către servere externe, oferind viteză mare și confidențialitate totală.",
+    "must_contain": ["local"],
+    "min_words": 8
+  }
+]

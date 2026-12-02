@@ -376,11 +376,13 @@ class SettingsActivity : AppCompatActivity() {
 
         val btnProvider = findViewById<Button>(R.id.btnToggleProvider)
         fun refreshProviderBtn() {
-            val p = DtedPrefs.getInferenceProvider(this)
-            btnProvider.text = if (p == "nnapi") {
-                "Accelerare motor: NNAPI / NPU (fallback automat CPU)"
+            val tel = LocalWhisperEngine.SharedRecognizer.currentTelemetry(this)
+            val fb = if (tel.didFallbackToCpu) " · fallback CPU" else ""
+            val ms = if (tel.lastDecodeMs > 0) " · ${tel.lastDecodeMs} ms" else ""
+            btnProvider.text = if (tel.requestedProvider == "nnapi") {
+                "Accelerare: NNAPI solicitat · Execuție: ${tel.confirmedExecution}$fb$ms"
             } else {
-                "Accelerare motor: CPU (6 nuclee · stabil)"
+                "Accelerare: CPU (${tel.threads} fire · confirmat)$ms"
             }
         }
         refreshProviderBtn()

@@ -15,6 +15,28 @@ object LocalDictionary {
     private const val PREFS = "dted_dictionary"
     private const val KEY_LEARNED = "learned_words"
 
+    /** Clasificare explicită a unui cuvânt (un cuvânt necunoscut NU este considerat automat greșit!). */
+    enum class WordClass {
+        VALID,
+        AMBIGUOUS,
+        CERTAIN_DIACRITIC_FIX,
+        PROBABLE_TYPO,
+        UNKNOWN,
+    }
+
+    /**
+     * Perechi și forme contextuale/omonime românești pe care autocorectarea NU are voie
+     * să le modifice automat fără context sintactic (se păstrează intacte și se oferă sugestii).
+     */
+    private val RO_CONTEXTUAL_PROTECTED = setOf(
+        "sa", "s-a", "sau", "s-au", "ia", "i-a", "la", "l-a",
+        "neam", "ne-am", "mai", "m-ai", "măi", "nai", "n-ai",
+        "cea", "ce-a", "cel", "ce-l", "niciun", "nicio",
+        "odată", "odata", "demult", "fata", "fața", "peste", "pește",
+        "copii", "copiii", "fi", "fii", "ca", "că", "si", "și",
+        "in", "în", "un", "o", "cu", "pe", "de", "nu", "da", "pe",
+    )
+
     private val RO_BASE = listOf(
         "și", "să", "în", "că", "este", "pentru", "care", "dar", "sau", "fost", "sunt", "mai", "poate",
         "foarte", "bine", "acum", "aici", "acolo", "când", "unde", "cum", "ceva", "nimic", "toate", "mult",
@@ -25,9 +47,18 @@ object LocalDictionary {
         "întrebare", "răspuns", "mâine", "astăzi", "ieri", "seară", "dimineață", "noapte", "prieten",
         "familie", "casă", "muncă", "proiect", "sistem", "ecran", "setări", "limbă", "engleză", "franceză",
         "încerc", "verific", "funcționează", "perfect", "sigur", "desigur", "imediat", "înapoi", "înainte",
-        "împreună", "fiecare", "altceva", "oricum", "pentru", "despre", "asupra", "dintre", "până", "după",
+        "împreună", "fiecare", "altceva", "oricum", "despre", "asupra", "dintre", "până", "după",
         "între", "fără", "prin", "către", "doar", "încă", "deja", "chiar", "numai", "atunci", "astfel",
         "dacă", "decât", "fiindcă", "deoarece", "totuși", "însă", "așadar", "măcar", "aproape", "departe",
+        "copii", "copiii", "fata", "fața", "peste", "pește", "neam", "citesc", "citește", "albă",
+        "important", "întors", "acasă", "mere", "pere", "masă", "întâlnit", "vechi", "atent", "diacritice",
+        "limba", "cartea", "hermeneutică", "epistemologie", "fenomenologie", "transcendental", "ireductibilitate",
+        "filozofie", "ontologie", "conștiință", "experiență", "realitate", "adevăr", "cunoaștere", "metodă",
+        "structură", "principiu", "interpretare", "semnificație", "context", "discurs", "argument", "ipoteză",
+        "cercetare", "evaluare", "performanță", "memorie", "procesor", "algoritm", "dicționar", "gramatică",
+        "ortografie", "punctuație", "cratimă", "flexiune", "conjugare", "substantiv", "adjectiv", "pronume",
+        "predicat", "subiect", "complement", "atribut", "propoziții", "paragrafe", "document", "manuscris",
+        "editare", "corectare", "predicție", "sugestie", "confidențialitate", "securitate", "accesibilitate",
     )
 
     private val FR_BASE = listOf(
@@ -163,7 +194,8 @@ object LocalDictionary {
             .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
 
     /**
-     * Returnează top 3 sugestii (prefix match + autocorectare distanță <= 2) pentru cuvântul curent.
+     * Returnează top 3 sugestii STRICT pentru limba activă (+ termeni personali & cuvinte învățate),
+     * FĂRĂ poluare din alte limbi (ex. EN/FR când limba activă este RO).
      */
     fun suggest(
         prefix: String,
@@ -176,12 +208,13 @@ object LocalDictionary {
         if (clean.isEmpty()) return emptyList()
         val normPrefix = stripDiacritics(clean)
         val custom = customTermsCsv.split(',', ';', '\n').map { it.trim() }.filter { it.length >= 2 }
-        val pool = (custom + learned + baseWordsFor(lang) + RO_BASE + EN_BASE + FR_BASE).distinct()
+        val base = baseWordsFor(lang)
+        val pool = (custom + learned + base).distinct()
 
-        // 1. Potrivire exactă de prefix (prioritar limba curentă + termeni personali)
+        // 1. Potrivire exactă de prefix (prioritar termeni personali & învățați, apoi dicționarul limbii active)
         val prefixMatches = pool.filter { stripDiacritics(it).startsWith(normPrefix) }
             .sortedWith(
-                compareBy<String> { if (it in custom || it in learned) 0 else if (it in baseWordsFor(lang)) 1 else 2 }
+                compareBy<String> { if (it in custom || it in learned) 0 else 1 }
                     .thenBy { it.length },
             )
 
@@ -189,7 +222,7 @@ object LocalDictionary {
             return preserveCase(clean, prefixMatches.take(limit))
         }
 
-        // 2. Autocorectare prin distanță Levenshtein <= 2
+        // 2. Sugestii fuzzy prin distanță Levenshtein <= 2 doar în limba activă
         val fuzzy = if (normPrefix.length >= 3) {
             pool.asSequence()
                 .filter { it !in prefixMatches && abs(it.length - normPrefix.length) <= 2 }
@@ -206,7 +239,38 @@ object LocalDictionary {
         return preserveCase(clean, (prefixMatches + fuzzy).distinct().take(limit))
     }
 
-    /** Returnează autocorecția (dacă cuvântul tastat are greșeală clară de 1-2 litere) sau null. */
+    /** Clasifică explicit cuvântul pentru a separa cuvintele necunoscute valide de greșelile sigure. */
+    fun classifyWord(
+        typedWord: String,
+        lang: KeyboardState.Language,
+        learned: List<String> = emptyList(),
+    ): WordClass {
+        val clean = typedWord.trim()
+        if (clean.length < 2) return WordClass.VALID
+        val lower = clean.lowercase()
+        val base = baseWordsFor(lang)
+        if (base.any { it.equals(lower, ignoreCase = true) } || learned.any { it.equals(lower, ignoreCase = true) }) {
+            return WordClass.VALID
+        }
+        if (lang == KeyboardState.Language.RO && lower in RO_CONTEXTUAL_PROTECTED) {
+            return WordClass.AMBIGUOUS
+        }
+        val norm = stripDiacritics(clean)
+        val diacMatches = base.filter { stripDiacritics(it) == norm }
+        if (diacMatches.size == 1 && !diacMatches.first().equals(lower, ignoreCase = true)) {
+            return WordClass.CERTAIN_DIACRITIC_FIX
+        }
+        if (diacMatches.size > 1) return WordClass.AMBIGUOUS
+        return WordClass.UNKNOWN
+    }
+
+    /**
+     * Autocorectare CONSERVATOARE:
+     * - Nu modifică NICIODATĂ cuvinte valide, omonime/forme contextuale (sa/s-a, sau/s-au, ia/i-a,
+     *   fata/fața, peste/pește, copii/copiii, fi/fii), nume proprii sau termeni tehnici necunoscuți!
+     * - Restaurează doar diacritice lipsă UNAMBIGUE (ex. "buna" -> "bună", "multumesc" -> "mulțumesc")
+     *   și greșeli clare de 1 literă pe cuvinte scurte (3..6 litere) fără ambiguitate.
+     */
     fun bestAutoCorrection(
         typedWord: String,
         lang: KeyboardState.Language,
@@ -214,26 +278,37 @@ object LocalDictionary {
     ): String? {
         val clean = typedWord.trim()
         if (clean.length < 3) return null
-        val base = baseWordsFor(lang)
-        val pool = learned + base
-        val lower = clean.lowercase()
-        val norm = stripDiacritics(clean)
-        // Dacă există exact cuvântul în dicționarul de bază, nu corectăm
-        if (base.any { it.equals(lower, ignoreCase = true) }) return null
-        // Diacritice lipsă față de dicționarul de bază (ex. "buna" -> "bună", "multumesc" -> "mulțumesc")
-        base.firstOrNull { stripDiacritics(it) == norm && !it.equals(lower, ignoreCase = true) }?.let { match ->
-            return preserveCase(clean, listOf(match)).first()
+        // Protejăm acronime (ALL CAPS), cuvinte cu cifre sau cratimă/apostrof contextual
+        if (clean.all { it.isUpperCase() } || clean.any { it.isDigit() } || '-' in clean || '\'' in clean) {
+            return null
         }
-        // Dacă e un cuvânt propriu învățat local (fără variantă cu diacritice în bază), nu îl stricăm
+        val lower = clean.lowercase()
+        // Nu atingem formele contextuale/omonime românești
+        if (lang == KeyboardState.Language.RO && lower in RO_CONTEXTUAL_PROTECTED) {
+            return null
+        }
+        val base = baseWordsFor(lang)
+        // Cuvânt valid în dicționarul de bază -> păstrat intact
+        if (base.any { it.equals(lower, ignoreCase = true) }) return null
+
+        val norm = stripDiacritics(clean)
+        // 1. Diacritice lipsă UNAMBIGUE (exact 1 candidat în dicționarul de bază; dacă sunt >=2 ex. fata/fața, NU corectăm automat!)
+        val diacMatches = base.filter { stripDiacritics(it) == norm }
+        if (diacMatches.size == 1 && !diacMatches.first().equals(lower, ignoreCase = true)) {
+            return preserveCase(clean, listOf(diacMatches.first())).first()
+        }
+        if (diacMatches.size > 1) return null
+
+        // Cuvânt propriu învățat local (fără variantă cu diacritice unică în bază) -> păstrat intact
         if (learned.any { it.equals(lower, ignoreCase = true) }) return null
-        // Distanță 1 (ex. "bnua" -> "bună")
-        val best = pool.asSequence()
-            .filter { abs(it.length - norm.length) <= 1 }
-            .map { it to editDistance(norm, stripDiacritics(it)) }
-            .filter { it.second == 1 }
-            .minByOrNull { it.second }
-            ?.first
-        return best?.let { preserveCase(clean, listOf(it)).first() }
+
+        // 2. Conservator pe cuvinte lungi (>= 7 litere) sau cu majusculă inițială:
+        //    un termen necunoscut (ex. hermeneutică, epistemologie, nume propriu) NU se modifică prin Levenshtein!
+        if (clean.length >= 7 || clean[0].isUpperCase()) return null
+
+        // 3. Doar pentru cuvinte scurte (3..6 litere): greșeală sigură de 1 literă cu UN SINGUR candidat unic
+        val dist1 = base.filter { abs(it.length - norm.length) <= 1 && editDistance(norm, stripDiacritics(it)) == 1 }
+        return if (dist1.size == 1) preserveCase(clean, listOf(dist1.first())).first() else null
     }
 
     private fun preserveCase(input: String, words: List<String>): List<String> {

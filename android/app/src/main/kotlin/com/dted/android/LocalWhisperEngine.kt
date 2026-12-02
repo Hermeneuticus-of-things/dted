@@ -223,6 +223,7 @@ class LocalWhisperEngine(
                 }
                 val text = parts.joinToString(" ").trim()
                 val elapsed = System.currentTimeMillis() - t0
+                SharedRecognizer.lastDecodeMs = elapsed
                 Log.i(TAG, "decode() done in ${elapsed}ms model=${spec.id} text='$text'")
                 if (text.isNotEmpty()) {
                     mainHandler.post { onFinal(text) }
@@ -387,11 +388,42 @@ class LocalWhisperEngine(
     private fun postStatus(msg: String) = mainHandler.post { onStatus(msg) }
     private fun postState(active: Boolean) = mainHandler.post { onStateChanged(active) }
 
+    /** Telemetrie onestă de execuție hardware (NU afirmă „NPU activ” fără confirmare reală). */
+    data class AcceleratorTelemetry(
+        val requestedProvider: String,
+        val initializedProvider: String,
+        val confirmedExecution: String,
+        val didFallbackToCpu: Boolean,
+        val fallbackReason: String?,
+        val threads: Int,
+        val lastDecodeMs: Long,
+    )
+
     /** Păstrează modelul încărcat în RAM între aplicație și tastatura D&Ted (zero reîncărcare). */
     object SharedRecognizer {
         @Volatile
         private var cached: OfflineRecognizer? = null
         private var cachedSpec: OfflineModelManager.ModelSpec? = null
+        @Volatile
+        var lastDecodeMs: Long = 0L
+        @Volatile
+        private var lastTelemetry: AcceleratorTelemetry? = null
+
+        fun currentTelemetry(context: Context): AcceleratorTelemetry {
+            lastTelemetry?.let { return it.copy(lastDecodeMs = lastDecodeMs) }
+            val req = DtedPrefs.getInferenceProvider(context)
+            val cpus = Runtime.getRuntime().availableProcessors()
+            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            return AcceleratorTelemetry(
+                requestedProvider = req,
+                initializedProvider = if (req == "cpu") "cpu" else "neinițializat",
+                confirmedExecution = if (req == "cpu") "CPU ($threads fire)" else "neconfirmată (NNAPI solicitat)",
+                didFallbackToCpu = false,
+                fallbackReason = null,
+                threads = threads,
+                lastDecodeMs = lastDecodeMs,
+            )
+        }
 
         @Synchronized
         fun getOrLoad(context: Context): Pair<OfflineRecognizer, OfflineModelManager.ModelSpec> {
@@ -440,16 +472,35 @@ class LocalWhisperEngine(
                 return OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig))
             }
 
+            var initialized = preferredProvider
+            var didFallback = false
+            var fallbackErr: String? = null
             val created = try {
                 buildRecognizer(preferredProvider)
             } catch (e: Exception) {
                 if (preferredProvider != "cpu") {
-                    Log.w(TAG, "Provider $preferredProvider failed (${e.message}), falling back to CPU")
+                    didFallback = true
+                    fallbackErr = e.message ?: "inițializare eșuată"
+                    initialized = "cpu"
+                    Log.w(TAG, "Provider $preferredProvider failed ($fallbackErr), falling back to CPU")
                     buildRecognizer("cpu")
                 } else {
                     throw e
                 }
             }
+            val confirmed = when {
+                initialized == "cpu" -> "CPU ($threads fire)"
+                else -> "neconfirmată (NNAPI solicitat · posibil mixt/CPU)"
+            }
+            lastTelemetry = AcceleratorTelemetry(
+                requestedProvider = preferredProvider,
+                initializedProvider = initialized,
+                confirmedExecution = confirmed,
+                didFallbackToCpu = didFallback,
+                fallbackReason = fallbackErr,
+                threads = threads,
+                lastDecodeMs = lastDecodeMs,
+            )
             cached = created
             cachedSpec = resolved.spec
             return Pair(created, resolved.spec)
