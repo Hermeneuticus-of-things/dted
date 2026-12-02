@@ -43,5 +43,17 @@ class RomanianTextProcessorTest {
         assertTrue(RomanianTextProcessor.containsForeignNonLatinScript("Привет мир"))
         assertEquals("", RomanianTextProcessor.processDictatedChunk("Привет, как дела"))
         assertFalse(RomanianTextProcessor.containsForeignNonLatinScript("Bună ziua, ce faci?"))
+
+        // Halucinații YouTube Whisper (izolate sau repetate) -> respinse
+        assertEquals("", RomanianTextProcessor.processDictatedChunk("Să vă mulțumesc pentru vizionare!"))
+        assertEquals(
+            "",
+            RomanianTextProcessor.processDictatedChunk("Să vă mulțumesc pentru vizionare! Să vă mulțumim pentru vizionare!"),
+        )
+        // Propoziție reală care menționează fraza -> păstrată!
+        assertTrue(
+            RomanianTextProcessor.processDictatedChunk("Asta acum mulțumesc pentru vizionare de unde este.")
+                .contains("mulțumesc pentru vizionare"),
+        )
     }
 }

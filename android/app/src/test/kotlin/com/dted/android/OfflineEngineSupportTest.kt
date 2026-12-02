@@ -23,6 +23,16 @@ class OfflineEngineSupportTest {
         val (norm, hasSpeech) = AudioSignalGuard.normalizeForWhisper(quietVoice)
         assertTrue(hasSpeech)
         assertTrue(norm.maxOf { kotlin.math.abs(it) } > 0.3f)
+        // trimSilence taie liniștea de la capete (4000..8000 + padding < 16000)
+        assertTrue(norm.size < quietVoice.size)
+
+        // Click scurt de deget pe ecran (peak=0.6 timp de 40 ms într-un segment de 5 s) -> RESPINS!
+        val screenTapClick = FloatArray(5 * 16_000) { 0.0005f }
+        for (i in 20_000 until 20_640) {
+            screenTapClick[i] = 0.6f
+        }
+        assertTrue(AudioSignalGuard.isSilenceOrFlatNoise(screenTapClick))
+        assertFalse(AudioSignalGuard.normalizeForWhisper(screenTapClick).second)
     }
 
     @Test
