@@ -36,7 +36,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:text="Setări D&amp;TED"
+                android:text="Setări D&amp;Ted"
                 android:textColor="@color/dted_text"
                 android:textSize="20sp"
                 android:textStyle="bold" />
@@ -267,7 +267,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Secțiunea 3: Tastatură D&TED & scriere în orice aplicație -->
+        <!-- Secțiunea 3: Tastatură D&Ted & scriere în orice aplicație -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -279,7 +279,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tastatură D&amp;TED și dictare în orice aplicație"
+                android:text="Tastatură D&amp;Ted și dictare în orice aplicație"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -328,14 +328,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="Pliază automat tastatura când dictezi (vezi aplicația din spate)"
-                android:textColor="@color/dted_text"
-                android:textSize="13sp" />
-
-            <CheckBox
-                android:id="@+id/chkReviewMode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Verifică textul dictat înainte de inserare (Mod Revizuire)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 

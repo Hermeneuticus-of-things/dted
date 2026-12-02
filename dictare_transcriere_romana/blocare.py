@@ -6,7 +6,7 @@ de sus:
 * **Mod 1 — „tot”** (implicit la dictare): blochează internetul pentru TOT
   calculatorul și, în plus, stocarea USB, Bluetooth-ul și Wi-Fi-ul → indicator
   **ROȘU** („totul e tăiat”).
-* **Mod 2 — „program”**: blochează internetul DOAR pentru D&TED, printr-o regulă
+* **Mod 2 — „program”**: blochează internetul DOAR pentru D&Ted, printr-o regulă
   Windows Firewall pe executabilul programului → indicator **PORTOCALIU**.
 * Fără blocare → indicator **VERDE** (internet pornit).
 

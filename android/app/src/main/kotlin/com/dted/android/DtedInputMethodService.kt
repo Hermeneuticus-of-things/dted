@@ -24,7 +24,7 @@ import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
 /**
- * Tastatură completă Android (InputMethodService) cu motor D&TED 100% LOCAL (Parakeet TDT v3 / Whisper ONNX).
+ * Tastatură completă Android (InputMethodService) cu motor D&Ted 100% LOCAL (Parakeet TDT v3 / Whisper ONNX).
  *
  * - ZERO Google (fără SpeechRecognizer, fără Google Play Services, fără servere).
  * - Mod Dual inteligent: Tastatură completă (QWERTY + diacritice + swipe cursor pe Space + long-press)
@@ -90,13 +90,8 @@ class DtedInputMethodService : InputMethodService() {
                 }
                 val cleaned = RomanianTextProcessor.processDictatedChunk(raw, DtedPrefs.getTerms(this))
                 if (cleaned.isNotEmpty()) {
-                    if (state.reviewBeforeInsert) {
-                        pendingReviewText = if (pendingReviewText.isEmpty()) cleaned else "$pendingReviewText $cleaned"
-                        showStatusBar(pendingReviewText, showInsertActions = true)
-                    } else {
-                        commitDictatedText(cleaned)
-                        hideStatusBar()
-                    }
+                    // Scrie ÎNTOTDEAUNA direct în câmpul aplicației active (SMS, WhatsApp, Telegram, Note etc.)
+                    commitDictatedText(cleaned)
                 }
             },
             onStatus = { status ->
@@ -326,7 +321,7 @@ class DtedInputMethodService : InputMethodService() {
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            showStatusBar("Deschide D&TED și acordă permisiunea de microfon.", showInsertActions = false)
+            showStatusBar("Deschide D&Ted și acordă permisiunea de microfon.", showInsertActions = false)
             return
         }
         val e = engine ?: return
@@ -411,7 +406,7 @@ class DtedInputMethodService : InputMethodService() {
             return
         }
         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("D&TED", textToCopy))
+        cm.setPrimaryClip(ClipData.newPlainText("D&Ted", textToCopy))
         showStatusBar("Copiat în clipboard (${textToCopy.length} caractere).", showInsertActions = false)
         scheduleHideStatusIfIdle()
     }

@@ -71,7 +71,7 @@ def _protejeaza_dpapi(date: bytes) -> bytes:
     iesire = DATA_BLOB()
     ok = crypt32.CryptProtectData(
         ctypes.byref(intrare),
-        "D&TED cheie locala",
+        "D&Ted cheie locala",
         None,
         None,
         None,

@@ -49,7 +49,7 @@ class IndicatorFlotant(QWidget):
         layout.setContentsMargins(18, 10, 18, 10)
         layout.setSpacing(4)
 
-        self._eticheta = QLabel("● D&TED ascultă…")
+        self._eticheta = QLabel("● D&Ted ascultă…")
         self._eticheta.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._eticheta)
 
@@ -73,7 +73,7 @@ class IndicatorFlotant(QWidget):
             border = CULORI.pericol
             fg = "#E9E4DA"
             indiciu = f"apasă {tasta} pentru a opri" if mod == "toggle" else f"eliberează {tasta}"
-            text = f"● D&TED ascultă… ({indiciu})"
+            text = f"● D&Ted ascultă… ({indiciu})"
         elif stare == "copiat":
             bg = "#262422"
             border = CULORI.succes
@@ -83,7 +83,7 @@ class IndicatorFlotant(QWidget):
             bg = "#262422"
             border = CULORI.principal
             fg = "#E9E4DA"
-            text = "D&TED transcrie…"
+            text = "D&Ted transcrie…"
 
         self._eticheta.setText(text)
         prev = formateaza_previzualizare_hud(previzualizare)
@@ -168,9 +168,9 @@ class ControlerDictareGlobala(QObject):
         ico_cale = Path(__file__).parent.parent / "iconita_dictare.ico"
         ico = QIcon(str(ico_cale)) if ico_cale.exists() else self.aplicatie.windowIcon()
         self._tray = QSystemTrayIcon(ico, self)
-        self._tray.setToolTip("D&TED — Dictare și transcriere în limba română")
+        self._tray.setToolTip("D&Ted — Dictare și transcriere în limba română")
         meniu = QMenu()
-        act_arata = meniu.addAction("Deschide D&TED")
+        act_arata = meniu.addAction("Deschide D&Ted")
         act_arata.triggered.connect(self._arata_fereastra)
         self._actiune_globala = meniu.addAction("Dictare în orice aplicație")
         self._actiune_globala.setCheckable(True)

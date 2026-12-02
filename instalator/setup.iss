@@ -1,4 +1,4 @@
-﻿; Inno Setup 6 – Dictate & Transcription Express Digital (D&TED)
+; Inno Setup 6 – Dictate & Transcription Express Digital (D&Ted)
 ; Dictare și transcriere în limba română
 ;
 ; Instalare fără administrator (implicit, doar pentru utilizatorul curent) sau, la
@@ -8,13 +8,13 @@
 ; (large-v3-turbo-ct2, ~1,6 GB) și bibliotecile CUDA (cuBLAS 12 + cuDNN 9) sunt incluse
 ; în pachet (kit offline complet) — nu se descarcă nimic la prima pornire.
 
-#define MyAppName "Dictate & Transcription Express Digital (D&TED)"
-#define MyAppShortcut "D&TED – Dictate & Transcription Express Digital"
+#define MyAppName "Dictate & Transcription Express Digital (D&Ted)"
+#define MyAppShortcut "D&Ted – Dictate & Transcription Express Digital"
 #define MyAppDescription "Dictare și transcriere în limba română"
 ; AppId-ul rămâne cel vechi (implicit era AppName), ca actualizarea să recunoască instalarea.
 #define MyAppIdVechi "Dictare&Transcriere Română"
 #define MyAppVersion "0.6.20"
-#define MyAppPublisher "D&TED"
+#define MyAppPublisher "D&Ted"
 #define MyAppExeName "DTED.exe"
 #define MyDistDir "..\dist-v0.6.20\DTED"
 ; Iconița programului (microfon auriu, unde care vin spre microfon, litere argintii).
@@ -34,7 +34,7 @@ AppComments={#MyAppDescription}
 AppPublisher={#MyAppPublisher}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-DefaultDirName={autopf}\D&TED – Dictare și transcriere în limba română
+DefaultDirName={autopf}\D&Ted – Dictare și transcriere în limba română
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#MyAppIconName}
 UninstallDisplayName={#MyAppName}
@@ -74,7 +74,7 @@ Source: "..\dictare_transcriere_romana\{#MyAppIconName}"; DestDir: "{app}"; Flag
 [Icons]
 Name: "{autodesktop}\{#MyAppShortcut}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; AppUserModelID: "{#MyAppUserModelID}"; Comment: "{#MyAppDescription}"; Tasks: desktopicon
 Name: "{autoprograms}\{#MyAppShortcut}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppIconName}"; AppUserModelID: "{#MyAppUserModelID}"; Comment: "{#MyAppDescription}"
-Name: "{autoprograms}\D&TED – Dezinstalare"; Filename: "{uninstallexe}"; Comment: "Scoate {#MyAppName}"
+Name: "{autoprograms}\D&Ted – Dezinstalare"; Filename: "{uninstallexe}"; Comment: "Scoate {#MyAppName}"
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
@@ -222,7 +222,7 @@ begin
   { Pagina „Ce știe să facă programul”: se citește liniștit cât timp se copiază fișierele. }
   ProgramPage := CreateOutputMsgMemoPage(
     wpWelcome,
-    'Ce știe să facă D&TED',
+    'Ce știe să facă D&Ted',
     'Dictezi în română — programul scrie. Totul local, fără internet, fără cont.',
     'Citește în timp ce instalarea se pregătește:',
     ''

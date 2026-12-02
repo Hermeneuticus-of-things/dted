@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:padding="12dp">
 
-    <!-- Antet curat D&TED -->
+    <!-- Antet curat D&Ted -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -77,7 +77,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Descarcă motorul local Parakeet RO / Whisper și activează tastatura D&amp;TED."
+            android:text="Descarcă motorul local Parakeet RO / Whisper și activează tastatura D&amp;Ted."
             android:textColor="@color/dted_text"
             android:textSize="12sp" />
 

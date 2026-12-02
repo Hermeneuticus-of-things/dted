@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Manager local de modele ASR ONNX pentru D&TED Android (100% offline, ZERO Google).
+ * Manager local de modele ASR ONNX pentru D&Ted Android (100% offline, ZERO Google).
  * Suportă atât NVIDIA Parakeet TDT v3 (nemo_transducer — ultra-rapid, 25 limbi europene incl. RO),
  * cât și modelele Whisper ONNX (Turbo / Base).
  */

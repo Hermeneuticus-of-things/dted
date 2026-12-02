@@ -55,7 +55,7 @@ ECRANE: dict[str, Ghid] = {
         ],
         urmeaza=[
             "Actualizările din program („📦 Actualizări”) acum chiar intră în vigoare în aplicația instalată, după repornire.",
-            "Instalatorul are o pagină nouă, „Ce știe să facă D&TED”, pe care o poți citi cât se instalează.",
+            "Instalatorul are o pagină nouă, „Ce știe să facă D&Ted”, pe care o poți citi cât se instalează.",
         ],
         probleme=[
             (
@@ -100,7 +100,7 @@ ECRANE: dict[str, Ghid] = {
     ),    "principal": Ghid(
         titlu="Ecranul de început",
         ce_vezi=[
-            "Sus scrie „Dictate & Transcription Express Digital (D&TED)” și, mai mic, "
+            "Sus scrie „Dictate & Transcription Express Digital (D&Ted)” și, mai mic, "
             "„Dictare și transcriere în limba română”, apoi „Programul funcționează fără internet.” "
             "și „Limba vorbită: Română”.",
             "Trei carduri mari: „🎤 Dictare vocală”, „🎧 Transcriere fișier audio” și "

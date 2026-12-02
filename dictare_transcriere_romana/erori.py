@@ -124,7 +124,7 @@ def model_lipsa(detalii: str = "") -> Eroare:
         ce_s_a_intamplat="Modelul de transcriere lipsește.",
         de_ce="instalarea nu s-a terminat sau modelul a fost șters de pe calculator.",
         ce_faci_acum=(
-            "Pornește din nou programul D&TED cu internetul deschis (sau rulează din nou "
+            "Pornește din nou programul D&Ted cu internetul deschis (sau rulează din nou "
             "instalarea); modelul se descarcă din nou și se verifică."
         ),
         actiuni=[Actiune("Încearcă din nou", INCERCARE_DIN_NOU), Actiune("Închide", RENUNTA)],

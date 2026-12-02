@@ -1,7 +1,7 @@
 package com.dted.android
 
 /**
- * Interfață comună pentru motoarele de recunoaștere vocală D&TED Android:
+ * Interfață comună pentru motoarele de recunoaștere vocală D&Ted Android:
  * - [DictationEngine] (Android SpeechRecognizer, ro-RO offline-first, 0 MB extra)
  * - Motor local independent ONNX/Whisper (faza 2, fără dependență Google Speech Services)
  */

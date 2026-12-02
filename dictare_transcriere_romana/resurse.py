@@ -726,7 +726,7 @@ def lista_pentru_magazin() -> str:
     return "\n".join(
         [
             "Am nevoie de un calculator care să poată rula programul",
-            "„Dictate & Transcription Express Digital (D&TED)” – dictare și transcriere în limba română:",
+            "„Dictate & Transcription Express Digital (D&Ted)” – dictare și transcriere în limba română:",
             "",
             "• Windows 11, pe 64 de biți",
             "• procesor pe 64 de biți (Intel sau AMD), din ultimii ani",

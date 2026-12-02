@@ -1,8 +1,8 @@
-<!-- D&TED · Dictare și transcriere locală în limba română -->
+<!-- D&Ted · Dictare și transcriere locală în limba română -->
 
 <div align="center">
 
-<img src="docs/img/hero.svg" alt="D&amp;TED — Vorbești românește. Programul scrie.: dictare live cuvânt cu cuvânt, 5,8% WER pe română vorbită, ~0,25 s pe bucată de 2 s, 100% local" width="100%">
+<img src="docs/img/hero.svg" alt="D&amp;Ted — Vorbești românește. Programul scrie.: dictare live cuvânt cu cuvânt, 5,8% WER pe română vorbită, ~0,25 s pe bucată de 2 s, 100% local" width="100%">
 
 **Dictare și transcriere în limba română** — pentru text lung de carte, pe calculatorul tău,
 fără internet, fără cont, fără cloud.
@@ -21,7 +21,7 @@ fără internet, fără cont, fără cloud.
 ## 🔎 Dovada, pe prima vedere
 
 <div align="center">
-<img src="docs/img/interfata-v064.png" alt="Fereastra D&amp;TED: editorul cu textul dictat, bara de dictare dedesubt — Dictează (F5), Pauză microfon, P alineat, I alineat — și vumetru în dB" width="880">
+<img src="docs/img/interfata-v064.png" alt="Fereastra D&amp;Ted: editorul cu textul dictat, bara de dictare dedesubt — Dictează (F5), Pauză microfon, P alineat, I alineat — și vumetru în dB" width="880">
 </div>
 
 Bara de jos se schimbă cu contextul: la dictare vezi **doar butoanele de dictare**,
@@ -57,7 +57,7 @@ biblioteca PortAudio — pe care scriptul o poate instala singur, cu acordul tă
 Cu placă NVIDIA, bibliotecile CUDA se descarcă opțional, din program
 (Verificare → „Descarcă bibliotecile pentru placa video”). Detalii: [`LINUX.md`](LINUX.md).
 
-**Ai deja D&TED?** → **📦 Actualizări** în program. Aplicația citește manifestul fix
+**Ai deja D&Ted?** → **📦 Actualizări** în program. Aplicația citește manifestul fix
 `main/versiuni.json`, verifică SHA-256 și păstrează backup pentru revenire. La fiecare
 release, `program.zip` este publicat în aceeași cale stabilă; vezi
 [`docs/ACTUALIZARI.md`](docs/ACTUALIZARI.md) pentru procedura de publicare.
@@ -81,7 +81,7 @@ recomandate · ~4 GB disc (+ ~1,9 GB în plus dacă vrei CUDA pe NVIDIA).
 
 ## Ce este
 
-**D&TED e un program de dictare în română**, gândit pentru volume: dictezi capitole
+**D&Ted e un program de dictare în română**, gândit pentru volume: dictezi capitole
 întregi non-stop, textul curge pe ecran **cuvânt cu cuvânt, pe măsură ce vorbești**,
 îl asculți și îl corectezi cu semne de timp `[mm:ss]`, apoi îl salvezi ca document
 (DOCX, ODT, PDF, TXT…). Transcrie și **fișiere audio** gata înregistrate.
@@ -215,14 +215,14 @@ textul documentului sau căile personale de pe calculator.
 ### 🆕 Ce e nou în v0.6.18
 
 - **Instalare și pornire curată după actualizare** — o versiune nou instalată pornește garantat codul nou și curăță automat vechile pachete descărcate anterior.
-- **O singură instanță, fără ferestre blocate** — dacă deschizi D&TED a doua oară, aduce fereastra existentă în față și iese curat.
+- **O singură instanță, fără ferestre blocate** — dacă deschizi D&Ted a doua oară, aduce fereastra existentă în față și iese curat.
 - **Interfață mai curată** — eliminată dublura „Internet pornit” din bara de jos, butonul roșu „● Dictează (F5)” are simbol alb curat, scala vumetrului dB se afișează complet, iar închiderea aplicației oprește imediat microfonul.
 - **Comenzi din linia de comandă vizibile în terminal** — `--verifica` și `--transcrie` afișează ieșirea direct în consolă și pe Windows.
 
 ### 🆕 Ce e nou în v0.6.19
 
 - **Mod secundar „Dictare în orice aplicație” (Windows)** — activezi din Setări sau din pictograma din bara de sistem (system tray), ții apăsat tasta aleasă (implicit `F9`), vorbești în română, dai drumul, iar textul cu diacritice este scris direct în aplicația activă (Word, browser, email, Notepad), cu restaurarea automată a clipboard-ului și protecție pentru câmpurile de parolă.
-- **Indicator flotant discret** — arată *„● D&TED ascultă…”* / *„D&TED transcrie…”* fără să fure focusul de la fereastra în care scrii.
+- **Indicator flotant discret** — arată *„● D&Ted ascultă…”* / *„D&Ted transcrie…”* fără să fure focusul de la fereastra în care scrii.
 
 ### 🆕 Ce e nou în v0.6.20
 
@@ -289,6 +289,6 @@ Testele rulează automat pe Windows și Linux la fiecare commit ·
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;TED v0.6.20 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
+<sub>D&amp;Ted v0.6.20 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
 
 </div>

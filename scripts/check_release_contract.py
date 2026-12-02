@@ -74,7 +74,7 @@ def check_repository(root: Path) -> list[str]:
         issues.append(f"README.md must include a user-facing changelog for v{version}.")
     if changelog_versions and max(changelog_versions, key=_version_key) != version:
         issues.append("README.md changelog is newer or older than the app version.")
-    if not re.search(rf"D&amp;TED v{re.escape(version)}\b", readme):
+    if not re.search(rf"D&amp;(?:Ted|TED) v{re.escape(version)}\b", readme):
         issues.append("README.md footer version does not match the app version.")
     required_section_order = (
         "## ⬇️ Instalare",

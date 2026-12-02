@@ -873,7 +873,7 @@ def dialog_eroare(
 
 
 def seteaza_titlu(fereastra: QMainWindow | QWidget, parte: str = "") -> None:
-    """Pune titlul „D&TED – …” pe fereastră (numele complet dacă nu e altă parte)."""
+    """Pune titlul „D&Ted – …” pe fereastră (numele complet dacă nu e altă parte)."""
     from ..constante import NUME_SCURT, TITLU_FEREASTRA
 
     text = TITLU_FEREASTRA if not parte else f"{NUME_SCURT} – {parte}"
