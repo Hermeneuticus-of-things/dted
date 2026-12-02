@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -333,15 +334,31 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun commitDictatedText(chunk: String) {
-        val ic = currentInputConnection ?: return
+        val ic = currentInputConnection
+        if (ic == null) {
+            Log.w("DtedIME", "commitDictatedText: currentInputConnection is NULL, trying Accessibility fallback")
+            val typed = DtedAccessibilityService.instance?.commitText(chunk) == true
+            if (!typed) {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("D&Ted", chunk))
+                showStatusBar("Copiat (câmp inactiv): $chunk", showInsertActions = false)
+                scheduleHideStatusIfIdle()
+            }
+            return
+        }
         val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
         val needsSpace = before.isNotEmpty() && !before.last().isWhitespace() &&
             !chunk.startsWith("\n") && chunk.first() !in ".,;:!?)"
         val toCommit = (if (needsSpace) " " else "") + chunk
-        ic.commitText(toCommit, 1)
+        val ok = ic.commitText(toCommit, 1)
+        Log.i("DtedIME", "commitDictatedText ok=$ok len=${toCommit.length}")
         lastCommittedPhrase = toCommit
         updateAutoShift()
-        rebuildKeys()
+        scheduleRebuildKeys()
+    }
+
+    private fun scheduleRebuildKeys() {
+        rootView?.post { rebuildKeys() }
     }
 
     private fun commitChar(ch: String) {
@@ -352,7 +369,7 @@ class DtedInputMethodService : InputMethodService() {
         } else {
             state.consumeCharacterTyped()
         }
-        rebuildKeys()
+        scheduleRebuildKeys()
     }
 
     private fun deleteOneChar() {

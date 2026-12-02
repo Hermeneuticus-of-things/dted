@@ -7,6 +7,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -16,14 +17,17 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
+import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
  * Motor de dictare 100% LOCAL, ZERO-GOOGLE pentru D&Ted Android.
  *
- * Transcrie CONTINUU la fiecare pauză de vorbire (~1,1 s de liniște sau la 12 s de vorbire
- * neîntreruptă), astfel încât textul apare DIRECT în SMS / WhatsApp / Telegram / Note pe măsură
- * ce vorbești — fără să fie nevoie să oprești microfonul după fiecare propoziție.
+ * - Folosește `AudioSource.MIC` (nivel real pe telefoane Qualcomm/vivo, fără atenuarea agresivă
+ *   din `VOICE_RECOGNITION`) cu fallback automat.
+ * - Nu aruncă NICIODATĂ audio-ul din buffer înainte de transcriere.
+ * - Transcrie automat la pauze (~1,1 s de liniște după voce, sau la 12 s continuu) + la `stop()`,
+ *   astfel încât textul apare DIRECT în SMS / WhatsApp / Telegram / Note pe măsură ce vorbești.
  */
 class LocalWhisperEngine(
     private val context: Context,
@@ -61,22 +65,25 @@ class LocalWhisperEngine(
         if (isListening) return
         val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, DtedPrefs.getActiveModelId(context))
         if (resolved == null) {
+            Log.w(TAG, "start() aborted: no local model installed")
             postStatus("Descarcă mai întâi un model local din Setări D&Ted.")
             return
         }
+        Log.i(TAG, "start() model=${resolved.spec.id} (${resolved.spec.kind})")
         isListening = true
         startTimeMs = System.currentTimeMillis()
         postState(true)
-        postStatus("● Ascult local (${resolved.spec.shortName})…")
+        postStatus("● Ascult (${resolved.spec.shortName})…")
         mainHandler.removeCallbacks(timerTick)
         mainHandler.post(timerTick)
         synchronized(pcmBuffer) { pcmBuffer.reset() }
 
-        // Preîncărcăm modelul în fundal imediat ce pornește microfonul (zero latență la prima frază)
+        // Preîncărcăm modelul în fundal imediat ce pornește microfonul
         executor.execute {
             try {
                 SharedRecognizer.getOrLoad(context)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e(TAG, "Preload failed: ${e.message}", e)
             }
         }
 
@@ -92,7 +99,7 @@ class LocalWhisperEngine(
         mainHandler.removeCallbacks(timerTick)
         postState(false)
         try {
-            recordThread?.join(600)
+            recordThread?.join(700)
         } catch (_: InterruptedException) {
         }
         recordThread = null
@@ -102,7 +109,8 @@ class LocalWhisperEngine(
             pcmBuffer.reset()
             copy
         }
-        if (rawBytes.size >= 4800) { // >= 0.15 s
+        Log.i(TAG, "stop() flushing remaining rawBytes=${rawBytes.size}")
+        if (rawBytes.size >= 3200) { // >= 0.1 s
             enqueueDecode(rawBytes, isFinalFlush = true)
         } else {
             postStatus("Pregătit (100% offline)")
@@ -110,15 +118,31 @@ class LocalWhisperEngine(
     }
 
     private fun enqueueDecode(rawBytes: ByteArray, isFinalFlush: Boolean) {
-        if (isFinalFlush) {
-            postStatus("Transcriu local pe telefon…")
-        }
+        postStatus("Transcriu local…")
         executor.execute {
+            val t0 = System.currentTimeMillis()
             try {
                 val samples = pcm16ToFloat(rawBytes)
+                var maxAbs = 0f
+                for (s in samples) {
+                    val a = kotlin.math.abs(s)
+                    if (a > maxAbs) maxAbs = a
+                }
                 val (normalized, hasSpeech) = AudioSignalGuard.normalizeForWhisper(samples)
+                Log.i(
+                    TAG,
+                    "decode() samples=${samples.size} (${samples.size / 16000.0f}s) maxAbs=${"%.4f".format(maxAbs)} hasSpeech=$hasSpeech",
+                )
                 if (!hasSpeech) {
-                    if (isFinalFlush) postStatus("Pregătit (100% offline)")
+                    if (isFinalFlush || !isListening) {
+                        postStatus(
+                            if (maxAbs < 0.0005f) {
+                                "Microfonul a primit liniște totală (0.000) — verifică permisiunea."
+                            } else {
+                                "Liniște — vorbește mai aproape de microfon."
+                            },
+                        )
+                    }
                     return@execute
                 }
                 val (recognizer, spec) = SharedRecognizer.getOrLoad(context)
@@ -141,15 +165,18 @@ class LocalWhisperEngine(
                     }
                 }
                 val text = parts.joinToString(" ").trim()
+                val elapsed = System.currentTimeMillis() - t0
+                Log.i(TAG, "decode() done in ${elapsed}ms model=${spec.id} text='$text'")
                 if (text.isNotEmpty()) {
                     mainHandler.post { onFinal(text) }
                 }
                 if (isFinalFlush || !isListening) {
                     postStatus("Pregătit (${spec.shortName}, 100% offline)")
                 } else {
-                    postStatus("● Ascult local (${spec.shortName})…")
+                    postStatus("● Ascult (${spec.shortName})…")
                 }
             } catch (e: Exception) {
+                Log.e(TAG, "decode() error: ${e.message}", e)
                 postStatus("Eroare motor local: ${e.message ?: "necunoscută"}")
             }
         }
@@ -163,18 +190,19 @@ class LocalWhisperEngine(
             AudioFormat.ENCODING_PCM_16BIT,
         ).coerceAtLeast(4096)
 
+        // MIC (inputSource=1) are nivel natural pe Qualcomm/vivo; fallback la VOICE_RECOGNITION (6)
         val recorder = try {
             AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC,
                 AudioSignalGuard.SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 minBuf * 2,
-            )
+            ).takeIf { it.state == AudioRecord.STATE_INITIALIZED }
         } catch (_: Exception) {
             null
         } ?: AudioRecord(
-            MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             AudioSignalGuard.SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
@@ -182,6 +210,7 @@ class LocalWhisperEngine(
         )
 
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioRecord failed to initialize")
             postStatus("Microfonul nu a putut fi pornit. Verifică permisiunea.")
             isListening = false
             mainHandler.removeCallbacks(timerTick)
@@ -195,6 +224,7 @@ class LocalWhisperEngine(
         var speechDetectedInSegment = false
         var silenceChunks = 0
         var segmentChunks = 0
+        var noiseFloor = 0.002f
 
         try {
             recorder.startRecording()
@@ -203,27 +233,28 @@ class LocalWhisperEngine(
                 if (read <= 0) continue
 
                 val rms = computePcm16Rms(chunk, read)
-                val isVoice = rms >= 0.010f
+                val threshold = max(0.0035f, noiseFloor * 2.2f)
+                val isVoice = rms >= threshold
                 if (isVoice) {
                     speechDetectedInSegment = true
                     silenceChunks = 0
-                } else if (speechDetectedInSegment) {
-                    silenceChunks++
+                } else {
+                    noiseFloor = noiseFloor * 0.92f + rms * 0.08f
+                    if (speechDetectedInSegment) {
+                        silenceChunks++
+                    }
                 }
 
                 var toFlush: ByteArray? = null
                 synchronized(pcmBuffer) {
-                    if (speechDetectedInSegment || pcmBuffer.size() < 9600) {
-                        pcmBuffer.write(chunk, 0, read)
-                        if (speechDetectedInSegment) segmentChunks++
-                    } else {
-                        // Păstrăm doar ultimele 300 ms înainte să înceapă vorbirea
-                        pcmBuffer.reset()
+                    // Nu ștergem NICIODATĂ buffer-ul înainte de decodare (limită 60 s per segment)
+                    if (pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 60) {
                         pcmBuffer.write(chunk, 0, read)
                     }
+                    if (speechDetectedInSegment) segmentChunks++
 
                     // Auto-flush frază la ~1.1 s de pauză după voce (sau la 12 s de vorbire continuă)
-                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 6 && silenceChunks >= 11
+                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 5 && silenceChunks >= 11
                     val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 120
                     if (shouldFlushOnPause || shouldFlushOnLength) {
                         toFlush = pcmBuffer.toByteArray()
@@ -235,10 +266,12 @@ class LocalWhisperEngine(
                 }
 
                 toFlush?.let { segment ->
+                    Log.i(TAG, "auto-flush segment bytes=${segment.size} (rms=${"%.4f".format(rms)})")
                     enqueueDecode(segment, isFinalFlush = false)
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "captureLoop error: ${e.message}", e)
         } finally {
             try {
                 recorder.stop()
@@ -291,6 +324,7 @@ class LocalWhisperEngine(
 
             val cpus = Runtime.getRuntime().availableProcessors()
             val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            Log.i(TAG, "Loading recognizer model=${resolved.spec.id} kind=${resolved.spec.kind} threads=$threads")
 
             val modelConfig = when (resolved.spec.kind) {
                 OfflineModelManager.ModelKind.NEMO_TRANSDUCER -> OfflineModelConfig(
@@ -332,6 +366,8 @@ class LocalWhisperEngine(
     }
 
     companion object {
+        private const val TAG = "DtedEngine"
+
         fun splitIntoWhisperChunks(
             samples: FloatArray,
             sampleRate: Int = AudioSignalGuard.SAMPLE_RATE,
