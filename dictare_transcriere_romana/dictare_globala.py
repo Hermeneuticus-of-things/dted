@@ -18,9 +18,19 @@ from __future__ import annotations
 
 import sys
 import time
+from dataclasses import dataclass
 from typing import Callable
 
 from . import inlocuiri, jurnal, text_ro, vocabular
+
+
+@dataclass
+class RezultatInjectare:
+    """Rezultatul încercării de a scrie textul dictat în fereastra activă."""
+
+    lipit: bool
+    copiat_clipboard: bool = False
+    motiv: str = ""
 
 #: Taste globale sigure (nume afișat → cod virtual Win32 VK_*).
 TASTE_GLOBALE: dict[str, int] = {
@@ -241,27 +251,34 @@ def _trimite_ctrl_v() -> bool:
     return trimise == 4
 
 
-def injecteaza_text_activ(text: str, pauza_restaurare: float = 0.14) -> bool:
-    """Scrie ``text`` în fereastra activă prin clipboard temporar + ``Ctrl+V``,
-    apoi restaurează clipboard-ul anterior al utilizatorului.
+def injecteaza_text_cu_stare(text: str, pauza_restaurare: float = 0.14) -> RezultatInjectare:
+    """Scrie ``text`` în fereastra activă prin clipboard temporar + ``Ctrl+V``.
 
-    Refuză injectarea dacă fereastra activă este un câmp de parolă.
+    - Dacă fereastra activă este câmp de parolă → refuză (nu atinge clipboard-ul).
+    - Dacă ``SendInput`` reușește → restaurează clipboard-ul anterior și întoarce ``lipit=True``.
+    - Dacă ``SendInput`` este blocat (ex. fereastră rulată ca Administrator / UIPI) →
+      **păstrează textul dictat în clipboard** (fallback sigur) și întoarce
+      ``lipit=False, copiat_clipboard=True``, ca HUD-ul să anunțe „Copiat — apasă Ctrl+V”.
     """
     text = (text or "").strip()
     if not text or sys.platform != "win32":
-        return False
+        return RezultatInjectare(lipit=False, copiat_clipboard=False, motiv="gol_sau_nesuportat")
     if este_camp_parola_activ():
         jurnal.info("Dictare globală: câmp de parolă detectat — injectare oprită.")
-        return False
+        return RezultatInjectare(lipit=False, copiat_clipboard=False, motiv="parola")
     vechi = None
     try:
         vechi = _citeste_clipboard_win()
     except Exception:
         vechi = None
     if not _scrie_clipboard_win(text):
-        return False
+        return RezultatInjectare(lipit=False, copiat_clipboard=False, motiv="clipboard_blocat")
     time.sleep(0.03)
     ok = _trimite_ctrl_v()
+    if not ok:
+        # Fallback sigur: păstrăm textul în clipboard ca utilizatorul să apese Ctrl+V
+        jurnal.info("Dictare globală: SendInput blocat (posibil fereastră Admin); text păstrat în clipboard.")
+        return RezultatInjectare(lipit=False, copiat_clipboard=True, motiv="copiat_ctrl_v")
     if pauza_restaurare > 0:
         time.sleep(pauza_restaurare)
     if vechi is not None:
@@ -269,7 +286,12 @@ def injecteaza_text_activ(text: str, pauza_restaurare: float = 0.14) -> bool:
             _scrie_clipboard_win(vechi)
         except Exception:
             pass
-    return ok
+    return RezultatInjectare(lipit=True, copiat_clipboard=False, motiv="ok")
+
+
+def injecteaza_text_activ(text: str, pauza_restaurare: float = 0.14) -> bool:
+    """Wrapper compatibil: întoarce ``True`` dacă textul a fost lipit automat."""
+    return injecteaza_text_cu_stare(text, pauza_restaurare=pauza_restaurare).lipit
 
 
 def curata_text_global(fragment: str, termeni: str = "") -> str:
@@ -286,17 +308,14 @@ def curata_text_global(fragment: str, termeni: str = "") -> str:
     return text_ro.marcaje_paragraf(pas4).strip()
 
 
-def transcrie_si_injecteaza(
+def transcrie_si_injecteaza_cu_stare(
     audio,
     motor_whisper,
     limba: str = "ro",
     termeni: str = "",
-    injecteaza: Callable[[str], bool] = injecteaza_text_activ,
-) -> str:
-    """Transcrie ``audio`` cu motorul local D&TED, curăță textul și îl injectează.
-
-    Întoarce textul final injectat (sau ``""`` dacă a fost liniște / refuzat).
-    """
+    injecteaza: Callable[[str], RezultatInjectare] = injecteaza_text_cu_stare,
+) -> tuple[str, RezultatInjectare]:
+    """Transcrie ``audio`` cu motorul local D&TED, curăță textul și îl injectează."""
     rezultat = motor_whisper.transcrie(
         audio,
         limba=limba or "ro",
@@ -307,6 +326,24 @@ def transcrie_si_injecteaza(
     )
     text_final = curata_text_global(rezultat.text, termeni=termeni)
     if not text_final:
-        return ""
-    injecteaza(text_final)
+        return "", RezultatInjectare(lipit=False, copiat_clipboard=False, motiv="gol")
+    stare = injecteaza(text_final)
+    return text_final, stare
+
+
+def transcrie_si_injecteaza(
+    audio,
+    motor_whisper,
+    limba: str = "ro",
+    termeni: str = "",
+    injecteaza: Callable[[str], bool] = injecteaza_text_activ,
+) -> str:
+    """Wrapper compatibil care întoarce textul final injectat (sau ``""``)."""
+    text_final, _ = transcrie_si_injecteaza_cu_stare(
+        audio,
+        motor_whisper,
+        limba=limba,
+        termeni=termeni,
+        injecteaza=lambda t: RezultatInjectare(lipit=bool(injecteaza(t)), motiv="ok"),
+    )
     return text_final

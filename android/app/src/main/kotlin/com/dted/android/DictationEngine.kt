@@ -20,14 +20,16 @@ class DictationEngine(
     private val onFinal: (String) -> Unit,
     private val onStatus: (String) -> Unit,
     private val onStateChanged: (Boolean) -> Unit,
-) {
+) : SpeechBackend {
+    override val id: String = "android-speech-offline"
+    override val displayName: String = "Android Offline (ro-RO)"
     private val mainHandler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     @Volatile
-    var isListening: Boolean = false
+    override var isListening: Boolean = false
         private set
 
-    fun start() {
+    override fun start() {
         if (isListening) return
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onStatus("Recunoașterea vocală nu este disponibilă pe acest telefon.")
@@ -39,7 +41,7 @@ class DictationEngine(
         startSession()
     }
 
-    fun stop() {
+    override fun stop() {
         isListening = false
         mainHandler.removeCallbacksAndMessages(null)
         recognizer?.run {

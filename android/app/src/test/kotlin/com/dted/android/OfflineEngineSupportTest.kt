@@ -1,0 +1,48 @@
+package com.dted.android
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.math.sin
+
+class OfflineEngineSupportTest {
+
+    @Test
+    fun silenceAndFlatNoiseRejectedQuietVoiceNormalized() {
+        val silence = FloatArray(16_000) { 0f }
+        assertTrue(AudioSignalGuard.isSilenceOrFlatNoise(silence))
+        assertFalse(AudioSignalGuard.normalizeForWhisper(silence).second)
+
+        val quietVoice = FloatArray(16_000) { 0.0004f }
+        for (i in 4000 until 8000) {
+            quietVoice[i] = (0.015 * sin(i * 0.05)).toFloat()
+        }
+        assertFalse(AudioSignalGuard.isSilenceOrFlatNoise(quietVoice))
+        val (norm, hasSpeech) = AudioSignalGuard.normalizeForWhisper(quietVoice)
+        assertTrue(hasSpeech)
+        assertTrue(norm.maxOf { kotlin.math.abs(it) } > 0.3f)
+    }
+
+    @Test
+    fun offlineModelManagerChecksFilesAndSha256() {
+        val dir = createTempDirectory("dted-model-test").toFile()
+        try {
+            assertFalse(OfflineModelManager.isModelReady(dir))
+            val modelDir = OfflineModelManager.modelDirectory(dir)
+            modelDir.mkdirs()
+            for (name in OfflineModelManager.WHISPER_RO_ONNX.requiredFiles) {
+                File(modelDir, name).writeText("dummy-$name")
+            }
+            assertTrue(OfflineModelManager.isModelReady(dir))
+
+            val f = File(modelDir, "tokens.txt")
+            val hash = OfflineModelManager.sha256Hex(f)
+            assertTrue(OfflineModelManager.verifySha256(f, hash))
+            assertFalse(OfflineModelManager.verifySha256(f, "0".repeat(64)))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}
