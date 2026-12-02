@@ -1,12 +1,16 @@
 package com.dted.android
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
+import android.os.Debug
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -161,7 +165,8 @@ class LocalWhisperEngine(
                     stream.release()
                 }
                 if (isListening && segmentGeneration.get() == gen && text.isNotEmpty()) {
-                    Log.i(TAG, "interim preview len=${text.length} text='$text'")
+                    // Confidențialitate (Secțiunea 13.1): NU logăm conținutul dictat în logcat!
+                    Log.i(TAG, "interim preview len=${text.length}")
                     mainHandler.post { onPartial(text) }
                 }
             } catch (e: Exception) {
@@ -223,7 +228,9 @@ class LocalWhisperEngine(
                 }
                 val text = parts.joinToString(" ").trim()
                 val elapsed = System.currentTimeMillis() - t0
-                Log.i(TAG, "decode() done in ${elapsed}ms model=${spec.id} text='$text'")
+                SharedRecognizer.recordDecodeLatency(elapsed)
+                // Confidențialitate (Secțiunea 13.1): doar metadate tehnice, fără text dictat în logcat!
+                Log.i(TAG, "decode() done in ${elapsed}ms model=${spec.id} len=${text.length}")
                 if (text.isNotEmpty()) {
                     mainHandler.post { onFinal(text) }
                 } else {
@@ -387,30 +394,215 @@ class LocalWhisperEngine(
     private fun postStatus(msg: String) = mainHandler.post { onStatus(msg) }
     private fun postState(active: Boolean) = mainHandler.post { onStateChanged(active) }
 
+    /** Telemetrie onestă de execuție hardware (NU afirmă „NPU activ” fără confirmare reală). */
+    data class AcceleratorTelemetry(
+        val requestedModelId: String,
+        val activeModelId: String,
+        val didModelFallback: Boolean,
+        val language: String,
+        val requestedProvider: String,
+        val initializedProvider: String,
+        val confirmedExecution: String,
+        val didFallbackToCpu: Boolean,
+        val fallbackReason: String?,
+        val threads: Int,
+        val lastDecodeMs: Long,
+        val avgDecodeMs: Long,
+        val decodeCount: Int,
+    )
+
+    /** Cheie compusă pentru cache-ul recognizer-ului: model + limbă + provider. */
+    data class RecognizerCacheKey(
+        val modelId: String,
+        val language: String,
+        val provider: String,
+    )
+
+    /** Rezultat de benchmark / decodare directă din PCM 16 kHz (pentru audit reproductibil pe telefon). */
+    data class DirectDecodeResult(
+        val modelId: String,
+        val providerRequested: String,
+        val providerInitialized: String,
+        val didFallbackToCpu: Boolean,
+        val loadMs: Long,
+        val decodeMs: Long,
+        val text: String,
+    )
+
     /** Păstrează modelul încărcat în RAM între aplicație și tastatura D&Ted (zero reîncărcare). */
     object SharedRecognizer {
+        const val RUNTIME_VERSION = "sherpa-onnx 2.0.3 (ONNX Runtime arm64-v8a)"
+
         @Volatile
         private var cached: OfflineRecognizer? = null
         private var cachedSpec: OfflineModelManager.ModelSpec? = null
+        @Volatile
+        private var cachedKey: RecognizerCacheKey? = null
+        @Volatile
+        var lastDecodeMs: Long = 0L
+        @Volatile
+        private var totalDecodeMs: Long = 0L
+        @Volatile
+        private var decodeCount: Int = 0
+        @Volatile
+        private var lastTelemetry: AcceleratorTelemetry? = null
 
         @Synchronized
-        fun getOrLoad(context: Context): Pair<OfflineRecognizer, OfflineModelManager.ModelSpec> {
+        fun recordDecodeLatency(elapsedMs: Long) {
+            lastDecodeMs = elapsedMs
+            totalDecodeMs += elapsedMs
+            decodeCount++
+        }
+
+        fun currentAvgDecodeMs(): Long = if (decodeCount > 0) totalDecodeMs / decodeCount else 0L
+
+        fun currentTelemetry(context: Context): AcceleratorTelemetry {
+            val reqModel = DtedPrefs.getActiveModelId(context) ?: OfflineModelManager.WHISPER_TURBO.id
+            val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, reqModel)
+            val activeModel = resolved?.spec?.id ?: "neinstalat"
+            val modelFallback = resolved != null && resolved.spec.id != reqModel
+            val reqProvider = DtedPrefs.getInferenceProvider(context)
+            val lang = DtedPrefs.getKeyboardLanguage(context)
+            lastTelemetry?.let {
+                if (it.requestedModelId == reqModel &&
+                    it.activeModelId == activeModel &&
+                    it.requestedProvider == reqProvider &&
+                    it.language == lang
+                ) {
+                    return it.copy(
+                        lastDecodeMs = lastDecodeMs,
+                        avgDecodeMs = currentAvgDecodeMs(),
+                        decodeCount = decodeCount,
+                    )
+                }
+            }
+            val cpus = Runtime.getRuntime().availableProcessors()
+            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            return AcceleratorTelemetry(
+                requestedModelId = reqModel,
+                activeModelId = activeModel,
+                didModelFallback = modelFallback,
+                language = lang,
+                requestedProvider = reqProvider,
+                initializedProvider = if (reqProvider == "cpu") "cpu" else "neinițializat",
+                confirmedExecution = if (reqProvider == "cpu") "CPU ($threads fire)" else "neconfirmată (NNAPI solicitat)",
+                didFallbackToCpu = false,
+                fallbackReason = null,
+                threads = threads,
+                lastDecodeMs = lastDecodeMs,
+                avgDecodeMs = currentAvgDecodeMs(),
+                decodeCount = decodeCount,
+            )
+        }
+
+        fun buildHardwareDiagnosticReport(context: Context): String {
+            val tel = currentTelemetry(context)
+            val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}".trim()
+            } else {
+                Build.HARDWARE
+            }
+            val cores = Runtime.getRuntime().availableProcessors()
+            val memInfo = Debug.MemoryInfo()
+            Debug.getMemoryInfo(memInfo)
+            val pssMb = memInfo.totalPss / 1024
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val sysMem = ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(sysMem)
+            val totalRamGb = if (sysMem.totalMem > 0L) "%.1f GB".format(sysMem.totalMem / (1024.0 * 1024.0 * 1024.0)) else "N/A"
+            val availRamGb = if (sysMem.availMem > 0L) "%.1f GB".format(sysMem.availMem / (1024.0 * 1024.0 * 1024.0)) else "N/A"
+            val deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                when (pm?.currentThermalStatus) {
+                    PowerManager.THERMAL_STATUS_NONE -> "Normală (0)"
+                    PowerManager.THERMAL_STATUS_LIGHT -> "Ușoară (1)"
+                    PowerManager.THERMAL_STATUS_MODERATE -> "Moderată (2)"
+                    PowerManager.THERMAL_STATUS_SEVERE -> "Severă (3)"
+                    PowerManager.THERMAL_STATUS_CRITICAL -> "Critică (4)"
+                    PowerManager.THERMAL_STATUS_EMERGENCY -> "Urgență (5)"
+                    PowerManager.THERMAL_STATUS_SHUTDOWN -> "Oprire termică (6)"
+                    else -> "Indisponibilă"
+                }
+            } else {
+                "N/A (API < 29)"
+            }
+            val modelLine = if (tel.didModelFallback) {
+                "${tel.activeModelId} (FALLBACK de la ${tel.requestedModelId})"
+            } else {
+                tel.activeModelId
+            }
+            val fallbackLine = if (tel.didFallbackToCpu) {
+                "Da — ${tel.fallbackReason ?: "NNAPI indisponibil"}"
+            } else {
+                "Nu"
+            }
+            val latencyLine = if (tel.decodeCount > 0) {
+                "ultim ${tel.lastDecodeMs} ms · mediu ${tel.avgDecodeMs} ms (${tel.decodeCount} seg.)"
+            } else {
+                "fără dictare în sesiunea curentă"
+            }
+            val accelDetected = "$soc · $cores nuclee (${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"})"
+            val accelConfirmed = if (tel.initializedProvider == "cpu") {
+                "CPU (${tel.threads} fire) · fără QNN EP în APK"
+            } else {
+                "Neconfirmat (NNAPI delegat OS, fără telemetrie NPU per operator)"
+            }
+            return buildString {
+                appendLine("Dispozitiv: $deviceLabel · RAM $totalRamGb (liberi $availRamGb)")
+                appendLine("Hardware detectat: $accelDetected")
+                appendLine("Motor: D&Ted Local ONNX (0% Google)")
+                appendLine("Model activ: $modelLine · limbă=${tel.language}")
+                appendLine("Runtime: $RUNTIME_VERSION")
+                appendLine("Backend solicitat: ${tel.requestedProvider.uppercase()}")
+                appendLine("Accelerator confirmat: $accelConfirmed")
+                appendLine("Execuție: ${tel.confirmedExecution}")
+                appendLine("Fallback CPU: $fallbackLine")
+                appendLine("Timp decode: $latencyLine")
+                appendLine("Memorie proces (PSS): $pssMb MB")
+                append("Stare termică: $thermal")
+            }
+        }
+
+        @Synchronized
+        fun getOrLoad(
+            context: Context,
+            modelIdOverride: String? = null,
+            providerOverride: String? = null,
+            languageOverride: String? = null,
+        ): Pair<OfflineRecognizer, OfflineModelManager.ModelSpec> {
+            val requestedModelId = modelIdOverride ?: DtedPrefs.getActiveModelId(context) ?: OfflineModelManager.WHISPER_TURBO.id
             val resolved = OfflineModelManager.findAnyInstalled(
                 context.filesDir,
-                DtedPrefs.getActiveModelId(context),
+                requestedModelId,
             ) ?: throw IllegalStateException("Niciun model local instalat.")
+
+            val preferredProvider = (providerOverride ?: DtedPrefs.getInferenceProvider(context)).lowercase()
+            val language = (languageOverride ?: DtedPrefs.getKeyboardLanguage(context)).lowercase()
+            val desiredKey = RecognizerCacheKey(
+                modelId = resolved.spec.id,
+                language = if (resolved.spec.kind == OfflineModelManager.ModelKind.WHISPER) language else "auto",
+                provider = preferredProvider,
+            )
 
             val existing = cached
             val existingSpec = cachedSpec
-            if (existing != null && existingSpec?.id == resolved.spec.id) {
+            if (existing != null && existingSpec != null && cachedKey == desiredKey) {
                 return Pair(existing, existingSpec)
             }
             existing?.release()
+            cached = null
+            cachedSpec = null
+            cachedKey = null
 
             val cpus = Runtime.getRuntime().availableProcessors()
             val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
-            val preferredProvider = DtedPrefs.getInferenceProvider(context)
-            Log.i(TAG, "Loading recognizer model=${resolved.spec.id} kind=${resolved.spec.kind} threads=$threads provider=$preferredProvider")
+            val didModelFallback = resolved.spec.id != requestedModelId
+            Log.i(
+                TAG,
+                "Loading recognizer model=${resolved.spec.id} requested=$requestedModelId " +
+                    "kind=${resolved.spec.kind} lang=${desiredKey.language} threads=$threads provider=$preferredProvider",
+            )
 
             fun buildRecognizer(provider: String): OfflineRecognizer {
                 val modelConfig = when (resolved.spec.kind) {
@@ -429,7 +621,7 @@ class LocalWhisperEngine(
                         whisper = OfflineWhisperModelConfig(
                             encoder = resolved.encoderPath,
                             decoder = resolved.decoderPath,
-                            language = DtedPrefs.getKeyboardLanguage(context),
+                            language = desiredKey.language,
                             task = "transcribe",
                         ),
                         tokens = resolved.tokensPath,
@@ -440,19 +632,100 @@ class LocalWhisperEngine(
                 return OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig))
             }
 
+            var initialized = preferredProvider
+            var didFallback = false
+            var fallbackErr: String? = null
             val created = try {
                 buildRecognizer(preferredProvider)
             } catch (e: Exception) {
                 if (preferredProvider != "cpu") {
-                    Log.w(TAG, "Provider $preferredProvider failed (${e.message}), falling back to CPU")
+                    didFallback = true
+                    fallbackErr = e.message ?: "inițializare eșuată"
+                    initialized = "cpu"
+                    Log.w(TAG, "Provider $preferredProvider failed ($fallbackErr), falling back to CPU")
                     buildRecognizer("cpu")
                 } else {
                     throw e
                 }
             }
+            val confirmed = when {
+                initialized == "cpu" -> "CPU ($threads fire)"
+                else -> "neconfirmată (NNAPI solicitat · posibil mixt/CPU)"
+            }
+            lastTelemetry = AcceleratorTelemetry(
+                requestedModelId = requestedModelId,
+                activeModelId = resolved.spec.id,
+                didModelFallback = didModelFallback,
+                language = desiredKey.language,
+                requestedProvider = preferredProvider,
+                initializedProvider = initialized,
+                confirmedExecution = confirmed,
+                didFallbackToCpu = didFallback,
+                fallbackReason = fallbackErr,
+                threads = threads,
+                lastDecodeMs = lastDecodeMs,
+                avgDecodeMs = currentAvgDecodeMs(),
+                decodeCount = decodeCount,
+            )
             cached = created
             cachedSpec = resolved.spec
+            cachedKey = desiredKey
             return Pair(created, resolved.spec)
+        }
+
+        /** Decodare directă pe eșantioane float 16 kHz — folosită de suita de benchmark reproductibil pe dispozitiv. */
+        @Synchronized
+        fun decodeFloatSamplesForBenchmark(
+            context: Context,
+            samples: FloatArray,
+            modelId: String,
+            provider: String,
+            language: String = "ro",
+        ): DirectDecodeResult {
+            val tLoad0 = System.currentTimeMillis()
+            val (recognizer, spec) = getOrLoad(
+                context = context,
+                modelIdOverride = modelId,
+                providerOverride = provider,
+                languageOverride = language,
+            )
+            val loadMs = System.currentTimeMillis() - tLoad0
+            val tel = lastTelemetry
+            val (normalized, hasSpeech) = AudioSignalGuard.normalizeForWhisper(samples)
+            val tDec0 = System.currentTimeMillis()
+            val text = if (!hasSpeech) {
+                ""
+            } else {
+                val chunks = if (spec.kind == OfflineModelManager.ModelKind.WHISPER) {
+                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
+                } else {
+                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 45, minSearchSec = 38)
+                }
+                val parts = mutableListOf<String>()
+                for (chunk in chunks) {
+                    if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
+                    val stream = recognizer.createStream()
+                    try {
+                        stream.acceptWaveform(chunk, AudioSignalGuard.SAMPLE_RATE)
+                        recognizer.decode(stream)
+                        val piece = recognizer.getResult(stream).text.trim()
+                        if (piece.isNotEmpty()) parts.add(piece)
+                    } finally {
+                        stream.release()
+                    }
+                }
+                parts.joinToString(" ").trim()
+            }
+            val decodeMs = System.currentTimeMillis() - tDec0
+            return DirectDecodeResult(
+                modelId = spec.id,
+                providerRequested = provider,
+                providerInitialized = tel?.initializedProvider ?: provider,
+                didFallbackToCpu = tel?.didFallbackToCpu ?: false,
+                loadMs = loadMs,
+                decodeMs = decodeMs,
+                text = text,
+            )
         }
 
         @Synchronized
@@ -460,6 +733,7 @@ class LocalWhisperEngine(
             cached?.release()
             cached = null
             cachedSpec = null
+            cachedKey = null
         }
     }
 
@@ -491,8 +765,8 @@ class LocalWhisperEngine(
         fun splitIntoWhisperChunks(
             samples: FloatArray,
             sampleRate: Int = AudioSignalGuard.SAMPLE_RATE,
-            maxChunkSec: Int = 25,
-            minSearchSec: Int = 20,
+            maxChunkSec: Int = 12,
+            minSearchSec: Int = 8,
         ): List<FloatArray> {
             val maxSamples = maxChunkSec * sampleRate
             if (samples.size <= maxSamples) return listOf(samples)

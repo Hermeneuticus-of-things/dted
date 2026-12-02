@@ -34,6 +34,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnThemeSystem: Button
     private lateinit var btnThemeLight: Button
     private lateinit var btnThemeDark: Button
+    private lateinit var btnProvider: Button
+    private lateinit var txtHardwareDiagnostic: TextView
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     @Volatile
@@ -303,6 +305,41 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.setAutoCorrectEnabled(this, checked)
         }
 
+        val chkAutoCap = findViewById<CheckBox>(R.id.chkAutoCap)
+        chkAutoCap.isChecked = DtedPrefs.isAutoCapEnabled(this)
+        chkAutoCap.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setAutoCapEnabled(this, checked)
+        }
+
+        val chkDoubleSpace = findViewById<CheckBox>(R.id.chkDoubleSpace)
+        chkDoubleSpace.isChecked = DtedPrefs.isDoubleSpacePeriodEnabled(this)
+        chkDoubleSpace.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setDoubleSpacePeriodEnabled(this, checked)
+        }
+
+        val chkBattery = findViewById<CheckBox>(R.id.chkBatterySaver)
+        chkBattery.isChecked = DtedPrefs.isBatterySaverEnabled(this)
+        chkBattery.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setBatterySaverEnabled(this, checked)
+        }
+
+        val btnSpaceSwipe = findViewById<Button>(R.id.btnCycleSpaceSwipe)
+        fun refreshSpaceSwipeBtn() {
+            val label = when (DtedPrefs.getSpaceSwipeMode(this)) {
+                "LANGUAGE" -> "Schimbă limba (RO/FR/EN)"
+                "OFF" -> "Dezactivat"
+                else -> "Control cursor"
+            }
+            btnSpaceSwipe.text = "Glisare pe Spațiu: $label"
+        }
+        refreshSpaceSwipeBtn()
+        btnSpaceSwipe.setOnClickListener {
+            val modes = listOf("CURSOR", "LANGUAGE", "OFF")
+            val next = modes[(modes.indexOf(DtedPrefs.getSpaceSwipeMode(this)) + 1) % modes.size]
+            DtedPrefs.setSpaceSwipeMode(this, next)
+            refreshSpaceSwipeBtn()
+        }
+
         val chkIncog = findViewById<CheckBox>(R.id.chkIncognito)
         chkIncog.isChecked = DtedPrefs.isIncognito(this)
         chkIncog.setOnCheckedChangeListener { _, checked ->
@@ -339,21 +376,14 @@ class SettingsActivity : AppCompatActivity() {
             refreshViewModeBtn()
         }
 
-        val btnProvider = findViewById<Button>(R.id.btnToggleProvider)
-        fun refreshProviderBtn() {
-            val p = DtedPrefs.getInferenceProvider(this)
-            btnProvider.text = if (p == "nnapi") {
-                "Accelerare motor: NNAPI / NPU (fallback automat CPU)"
-            } else {
-                "Accelerare motor: CPU (6 nuclee · stabil)"
-            }
-        }
-        refreshProviderBtn()
+        btnProvider = findViewById(R.id.btnToggleProvider)
+        txtHardwareDiagnostic = findViewById(R.id.txtHardwareDiagnostic)
+        refreshHardwareDiagnosticUi()
         btnProvider.setOnClickListener {
             val next = if (DtedPrefs.getInferenceProvider(this) == "cpu") "nnapi" else "cpu"
             DtedPrefs.setInferenceProvider(this, next)
             LocalWhisperEngine.SharedRecognizer.release()
-            refreshProviderBtn()
+            refreshHardwareDiagnosticUi()
         }
 
         val editTerms = findViewById<EditText>(R.id.editSettingsTerms)
@@ -379,6 +409,13 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<Button>(R.id.btnResetPersonalization).setOnClickListener {
+            DtedPrefs.resetPersonalization(this)
+            syncErgonomicControls()
+            refreshThemeButtons()
+            Toast.makeText(this, "Personalizarea a fost resetată la valorile implicite.", Toast.LENGTH_LONG).show()
+        }
+
         findViewById<Button>(R.id.btnClearPersonalData).setOnClickListener {
             DtedPrefs.clearPersonalData(this)
             editTerms.setText("")
@@ -396,17 +433,42 @@ class SettingsActivity : AppCompatActivity() {
         btnThemeDark.text = if (current == DtedPrefs.THEME_DARK) "✓ Întunecat" else "Întunecat"
     }
 
-    private fun refreshModelsUi() {
-        val active = OfflineModelManager.findAnyInstalled(filesDir, DtedPrefs.getActiveModelId(this))
-        modelStatusText.text = if (active != null) {
-            "✓ Activ acum: ${active.spec.label}"
+    override fun onResume() {
+        super.onResume()
+        refreshModelsUi()
+        refreshHardwareDiagnosticUi()
+    }
+
+    private fun refreshHardwareDiagnosticUi() {
+        val tel = LocalWhisperEngine.SharedRecognizer.currentTelemetry(this)
+        val fb = if (tel.didFallbackToCpu) " · fallback CPU" else ""
+        val ms = if (tel.lastDecodeMs > 0) " · ${tel.lastDecodeMs} ms" else ""
+        btnProvider.text = if (tel.requestedProvider == "nnapi") {
+            "Accelerare: NNAPI solicitat · Execuție: ${tel.confirmedExecution}$fb$ms"
         } else {
-            "Niciun model descărcat încă. Recomandăm Parakeet TDT v3 RO (465 MB)."
+            "Accelerare: CPU (${tel.threads} fire · confirmat)$ms"
+        }
+        txtHardwareDiagnostic.text = LocalWhisperEngine.SharedRecognizer.buildHardwareDiagnosticReport(this)
+    }
+
+    private fun refreshModelsUi() {
+        val requestedId = DtedPrefs.getActiveModelId(this)
+        val active = OfflineModelManager.findAnyInstalled(filesDir, requestedId)
+        modelStatusText.text = when {
+            active != null && active.spec.id != requestedId ->
+                "⚠ Activ prin fallback: ${active.spec.label} (solicitat: $requestedId nu este instalat)"
+            active != null ->
+                "✓ Activ acum: ${active.spec.label}"
+            else ->
+                "Niciun model descărcat încă. Recomandăm Whisper Turbo RO (563 MB)."
         }
 
         updateModelButton(btnModelParakeet, OfflineModelManager.PARAKEET_TDT_V3, active?.spec?.id)
         updateModelButton(btnModelTurbo, OfflineModelManager.WHISPER_TURBO, active?.spec?.id)
         updateModelButton(btnModelBase, OfflineModelManager.WHISPER_BASE, active?.spec?.id)
+        if (::txtHardwareDiagnostic.isInitialized) {
+            refreshHardwareDiagnosticUi()
+        }
     }
 
     private fun updateModelButton(btn: Button, spec: OfflineModelManager.ModelSpec, activeId: String?) {

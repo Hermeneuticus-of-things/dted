@@ -31,6 +31,13 @@
             android:exported="true"
             android:label="Setări D&amp;Ted" />
 
+        <!-- D&Ted Keyboard Lab: ecran dedicat QA cu toate cele 10 tipuri de câmpuri Android -->
+        <activity
+            android:name=".KeyboardLabActivity"
+            android:exported="true"
+            android:label="D&amp;Ted Keyboard Lab"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Tastatură nativă Android D&Ted (OpenBoard/SwiftKey-style + Whisper local, ZERO Google) -->
         <service
             android:name=".DtedInputMethodService"

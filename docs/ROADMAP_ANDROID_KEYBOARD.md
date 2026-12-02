@@ -46,3 +46,22 @@ Direcția de dezvoltare pentru **D&Ted Keyboard**: o tastatură Android complet�
 ### 4. Următoarele etape de evaluare (Nivelul 5)
 - Evaluare comparativă sistematică vs. SwiftKey / Gboard pe română (viteză, diacritice, glisare cu benchmark dedicat RO, corecții greșite, autonomie).
 - Export/import criptat pentru dicționarul personal & preferințe; teme AMOLED + teme personalizate; dezactivare autocorect per limbă & eliminare individuală cuvinte învățate; detecție automată a limbii în timpul tastării.
+
+
+---
+
+## Arhitectura de Referință pe 3 Niveluri & Criterii de Acceptanță (`v0.6.35`+)
+
+**Principiu fundamental:** D&Ted trebuie să fie o tastatură excelentă chiar și atunci când utilizatorul nu folosește niciodată dictarea vocală; dictarea rămâne permanent accesibilă, dar experiența de tastare este completă prin ea însăși.
+
+### Livrat în `v0.6.35`
+- **Shift & punctuație inteligentă**: toggle independent pentru majuscule automate (`ime_auto_cap`) și dublu-spațiu → `. ` (`ime_double_space_period`); popup rapid de punctuație la apăsare lungă pe `.` adaptat limbii (`„ ”` RO, `« »` FR, `" '` EN); protecție anti-autocorect în câmpurile Email și URL.
+- **Bara de spațiu configurabilă**: glisare pe Spațiu comutabilă între `Control cursor`, `Schimbă limba (RO/FR/EN)` și `Dezactivat`.
+- **Predicție cuvânt următor & control dicționar**: predicții bigrame locale RO/FR/EN după spațiu (`Bună ` → `ziua / seara / dimineața`), plus apăsare lungă pe orice sugestie pentru ștergerea definitivă din cuvintele învățate (`LocalDictionary.forgetWord`).
+- **Caractere speciale Unicode & Emoticoane text**: tab-uri `Ω` (mate, monede, săgeți, ghilimele tipografice) și `☺` (emoticoane text & paranteze tehnice) în panoul Emoji/Simboluri.
+- **Economisire baterie & Resetare personalizare**: mod `Economisire baterie` (oprește instant vibrațiile și animațiile) + `Resetează personalizarea` fără pierderea modelelor locale descărcate.
+
+### Organizare produs (3 niveluri)
+1. **Nivelul 1 · Esențial**: tastare, glisare, diacritice pe A/I/S/T, autocorect + undo, predicție, punctuație, cursor, emoji, adaptare la câmpul activ, dictare permanentă.
+2. **Nivelul 2 · Personalizare**: layout-uri, Vector Resize, moduri (Simplă/Completă/O mână/Compactă/Split), feedback 3 canale (haptic, 6 stiluri vizuale, sunet), teme, rânduri și gesturi configurabile.
+3. **Nivelul 3 · Avansat**: clipboard extins, șabloane, simboluri Unicode & profil tehnic, economisire baterie, resetare personalizare, backup local criptat & suport tastatură fizică (următoarea etapă).

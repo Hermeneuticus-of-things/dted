@@ -130,6 +130,7 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        LocalDictionary.preloadAsync(this)
         DtedPrefs.prefs(this).registerOnSharedPreferenceChangeListener(livePrefsListener)
         engine = LocalWhisperEngine(
             context = this,
@@ -196,6 +197,19 @@ class DtedInputMethodService : InputMethodService() {
             sv.setOnClickListener {
                 val word = sv.text.toString()
                 if (word.isNotBlank()) applySuggestion(word)
+            }
+            // Apăsare lungă pe sugestie -> elimină definitiv cuvântul învățat greșit din dicționarul local
+            sv.setOnLongClickListener {
+                val word = sv.text.toString().removePrefix("↩ ").trim()
+                if (word.isNotBlank() && LocalDictionary.forgetWord(this, word)) {
+                    feedback(it, FeedbackManager.HapticEvent.DELETE)
+                    showStatusBar("Eliminat din dicționar: $word")
+                    scheduleHideStatusIfIdle()
+                    updateSuggestions()
+                    true
+                } else {
+                    false
+                }
             }
         }
 
@@ -294,35 +308,92 @@ class DtedInputMethodService : InputMethodService() {
                 true
             }
         }
-        view.findViewById<TextView>(R.id.keyPeriod).setOnClickListener {
-            haptic(it)
-            commitChar(".")
-        }
-
-        // Tasta Space cu swipe stânga/dreapta pentru cursor + dublu-spațiu -> ". " + autocorectare + șabloane
-        val spaceKey = view.findViewById<TextView>(R.id.keySpace)
-        var spaceStartX = 0f
-        var spaceMovedCursor = false
-        val stepPx = dp(18).coerceAtLeast(24).toFloat()
-        spaceKey.setOnTouchListener { v, event ->
+        // Tasta '.' cu popup contextual de punctuație rapidă la apăsare lungă + glisare (RO/FR/EN)
+        val periodKey = view.findViewById<TextView>(R.id.keyPeriod)
+        var periodPopupOpened = false
+        var periodDownX = 0f
+        periodKey.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    spaceStartX = event.x
-                    spaceMovedCursor = false
+                    periodDownX = event.rawX
+                    periodPopupOpened = false
+                    cancelPendingLongPress()
+                    val trigger = Runnable {
+                        periodPopupOpened = true
+                        feedback(v, FeedbackManager.HapticEvent.LONG_PRESS)
+                        showDiacriticPopup(v, state.punctuationPopupVariants(), periodDownX)
+                    }
+                    pendingLongPressRunnable = trigger
+                    mainHandler.postDelayed(trigger, DtedPrefs.getLongPressDelayMs(this))
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.x - spaceStartX
-                    if (abs(dx) >= stepPx) {
-                        sendDownUpKeyEvents(if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
-                        spaceStartX = event.x
-                        spaceMovedCursor = true
+                    if (periodPopupOpened) {
+                        updateDiacriticPopupSelection(v, event.rawX)
+                    } else if (abs(event.rawX - periodDownX) > dp(34)) {
+                        cancelPendingLongPress()
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!spaceMovedCursor) {
-                        haptic(v)
+                    cancelPendingLongPress()
+                    if (periodPopupOpened) {
+                        val chosen = popupVariants.getOrNull(popupSelectedIndex)
+                        dismissDiacriticPopup()
+                        periodPopupOpened = false
+                        if (!chosen.isNullOrEmpty()) {
+                            feedback(v, FeedbackManager.HapticEvent.DIACRITIC_SELECT)
+                            commitChar(chosen)
+                        }
+                    } else {
+                        feedback(v, FeedbackManager.HapticEvent.KEY_TAP)
+                        commitChar(".")
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    cancelPendingLongPress()
+                    dismissDiacriticPopup()
+                    periodPopupOpened = false
+                    true
+                }
+                else -> false
+            }
+        }
+
+        // Tasta Space cu mod configurabil: CURSOR (glisare cursor) / LANGUAGE (schimbă limba) / OFF
+        val spaceKey = view.findViewById<TextView>(R.id.keySpace)
+        var spaceStartX = 0f
+        var spaceMoved = false
+        val stepPx = dp(18).coerceAtLeast(24).toFloat()
+        spaceKey.setOnTouchListener { v, event ->
+            val swipeMode = DtedPrefs.getSpaceSwipeMode(this)
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    spaceStartX = event.x
+                    spaceMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - spaceStartX
+                    if (swipeMode == "CURSOR" && abs(dx) >= stepPx) {
+                        sendDownUpKeyEvents(if (dx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+                        spaceStartX = event.x
+                        spaceMoved = true
+                    } else if (swipeMode == "LANGUAGE" && !spaceMoved && abs(dx) >= dp(42)) {
+                        val lang = state.cycleLanguage()
+                        DtedPrefs.setKeyboardLanguage(this, lang.code)
+                        LocalWhisperEngine.SharedRecognizer.release()
+                        feedback(v, FeedbackManager.HapticEvent.DIACRITIC_SELECT)
+                        updateLanguageUi()
+                        scheduleRebuildKeys()
+                        spaceMoved = true
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!spaceMoved) {
+                        feedback(v, FeedbackManager.HapticEvent.KEY_TAP)
                         handleSpaceTap()
                     }
                     true
@@ -674,8 +745,12 @@ class DtedInputMethodService : InputMethodService() {
                 return
             }
 
-            // 2. Autocorectare locală (activă și în Incognito folosind doar dicționarul de bază; oprită doar la parole!)
-            if (!isPasswordField && DtedPrefs.isAutoCorrectEnabled(this)) {
+            // 2. Autocorectare locală (oprită la parole, e-mail și adrese URL!)
+            val allowAutoCorrect = !isPasswordField &&
+                activeFieldContext != KeyboardState.Companion.FieldContext.EMAIL &&
+                activeFieldContext != KeyboardState.Companion.FieldContext.URI &&
+                DtedPrefs.isAutoCorrectEnabled(this)
+            if (allowAutoCorrect) {
                 val learned = if (isPrivateContext()) emptyList() else LocalDictionary.getLearnedWords(this)
                 val correction = LocalDictionary.bestAutoCorrection(lastWord, state.language, learned)
                 if (correction != null && correction != lastWord) {
@@ -696,7 +771,7 @@ class DtedInputMethodService : InputMethodService() {
         }
 
         lastAutoCorrection = null
-        if (state.registerSpaceTap(before)) {
+        if (DtedPrefs.isDoubleSpacePeriodEnabled(this) && state.registerSpaceTap(before)) {
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
             updateAutoShift()
@@ -730,20 +805,23 @@ class DtedInputMethodService : InputMethodService() {
         }
         val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
         val word = extractCurrentWord(before)
-        if (word.isEmpty()) {
-            for (sv in sugViews) {
-                sv.text = ""
-                sv.visibility = View.INVISIBLE
+        val suggestions = if (word.isEmpty()) {
+            // Predicție locală pentru cuvântul următor după spațiu (ex. "Bună " -> ziua / seara / dimineața)
+            if (before.endsWith(" ")) {
+                val prevWord = extractCurrentWord(before.trimEnd())
+                LocalDictionary.predictNextWord(prevWord, state.language, limit = 3)
+            } else {
+                emptyList()
             }
-            return
+        } else {
+            LocalDictionary.suggest(
+                prefix = word,
+                lang = state.language,
+                learned = if (isPrivateContext()) emptyList() else LocalDictionary.getLearnedWords(this),
+                customTermsCsv = DtedPrefs.getTerms(this),
+                limit = 3,
+            )
         }
-        val suggestions = LocalDictionary.suggest(
-            prefix = word,
-            lang = state.language,
-            learned = LocalDictionary.getLearnedWords(this),
-            customTermsCsv = DtedPrefs.getTerms(this),
-            limit = 3,
-        )
         for (i in sugViews.indices) {
             val text = suggestions.getOrNull(i).orEmpty()
             sugViews[i].text = text
@@ -1045,6 +1123,10 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun updateAutoShift() {
+        if (!DtedPrefs.isAutoCapEnabled(this)) {
+            if (state.shift == KeyboardState.ShiftState.ONCE) state.consumeCharacterTyped()
+            return
+        }
         val before = currentInputConnection?.getTextBeforeCursor(4, 0)
         state.setAutoShiftForEmptyOrSentenceEnd(before)
     }
