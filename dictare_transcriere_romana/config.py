@@ -66,6 +66,8 @@ class Config:
     pauza_paragraf_sec: int = 8           # liniște continuă peste atâtea secunde → paragraf nou automat
     marcheaza_cuvinte_nesigure: bool = True  # subliniază discret cuvintele cu încredere mică în editor
     pachete_termeni: list[str] = field(default_factory=list)  # pachete active de termeni
+    dictare_orice_aplicatie: bool = False  # mod secundar: hold-to-talk global + tray
+    tasta_dictare_globala: str = "F9"     # tasta hold-to-talk (F9, Pause, RightAlt etc.)
     prag_activare_db: int = -35           # pragul activării vocale, în dB
     scurtaturi: dict[str, str] = field(default_factory=lambda: dict(SCURTATURI_IMPLICIT))
 

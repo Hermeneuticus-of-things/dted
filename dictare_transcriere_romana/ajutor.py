@@ -39,6 +39,7 @@ ECRANE: dict[str, Ghid] = {
     "noutati": Ghid(
         titlu=f"Ce e nou în v{VERSIUNE}",
         ce_vezi=[
+            "Mod secundar „Dictare în orice aplicație” (tray + hold-to-talk F9 + indicator flotant fără furt de focus), cu restaurarea clipboard-ului și protecție parole.",
             "Culori calde Hallmark în toată interfața (luminos și întunecat, contrast verificat), aliniate cu Pneuma Soft.",
             "Dictare mai curată, cu filtru anti-halucinație pentru pauze și zgomot de fond, plus VAD adaptiv și microfon implicit WASAPI.",
             "Cuvintele cu încredere mică sunt subliniate discret în editor (Ctrl+Shift+N sare direct la următorul), fără a modifica textul salvat.",
