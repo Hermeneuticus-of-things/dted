@@ -10,6 +10,7 @@ import android.os.Looper
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -19,10 +20,9 @@ import java.util.concurrent.Executors
 /**
  * Motor de dictare 100% LOCAL, ZERO-GOOGLE pentru D&TED Android.
  *
- * Captură directă de la microfon (AudioRecord 16 kHz mono) -> filtru anti-halucinație
- * [AudioSignalGuard] -> decodare locală Whisper ONNX prin ``sherpa-onnx`` (limba română
- * forțată ``ro``). Nu folosește Google Play Services, nu folosește SpeechRecognizer,
- * nu trimite niciun octet pe internet.
+ * Suportă atât NVIDIA Parakeet TDT v3 (nemo_transducer — ultra-rapid pe ARM64, fără limită de 30 s),
+ * cât și Whisper Turbo / Base ONNX (limba română forțată ``ro`` cu chunking automat ≤ 25 s).
+ * Nu folosește Google Play Services, nu folosește SpeechRecognizer, nu trimite date pe internet.
  */
 class LocalWhisperEngine(
     private val context: Context,
@@ -30,10 +30,11 @@ class LocalWhisperEngine(
     private val onFinal: (String) -> Unit,
     private val onStatus: (String) -> Unit,
     private val onStateChanged: (Boolean) -> Unit,
+    private val onElapsedSeconds: (Int) -> Unit = {},
 ) : SpeechBackend {
 
-    override val id: String = "dted-whisper-local-onnx"
-    override val displayName: String = "D&TED Whisper Local (ONNX, 0% Google)"
+    override val id: String = "dted-local-onnx"
+    override val displayName: String = "D&TED Local ONNX (0% Google)"
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
@@ -44,17 +45,30 @@ class LocalWhisperEngine(
 
     private var recordThread: Thread? = null
     private val pcmBuffer = ByteArrayOutputStream()
+    private var startTimeMs: Long = 0L
+
+    private val timerTick = object : Runnable {
+        override fun run() {
+            if (!isListening) return
+            val sec = ((System.currentTimeMillis() - startTimeMs) / 1000L).toInt().coerceAtLeast(0)
+            onElapsedSeconds(sec)
+            mainHandler.postDelayed(this, 500L)
+        }
+    }
 
     override fun start() {
         if (isListening) return
-        val resolved = OfflineModelManager.findAnyInstalled(context.filesDir)
+        val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, DtedPrefs.getActiveModelId(context))
         if (resolved == null) {
-            postStatus("Descarcă mai întâi modelul local Whisper din aplicația D&TED.")
+            postStatus("Descarcă mai întâi un model local din Setări D&TED.")
             return
         }
         isListening = true
+        startTimeMs = System.currentTimeMillis()
         postState(true)
-        postStatus("● Ascult local (Whisper RO, fără Google)…")
+        postStatus("● Ascult local (${resolved.spec.shortName})…")
+        mainHandler.removeCallbacks(timerTick)
+        mainHandler.post(timerTick)
         synchronized(pcmBuffer) { pcmBuffer.reset() }
 
         recordThread = Thread({ captureLoop() }, "dted-mic-16k").apply {
@@ -66,6 +80,7 @@ class LocalWhisperEngine(
     override fun stop() {
         if (!isListening) return
         isListening = false
+        mainHandler.removeCallbacks(timerTick)
         postState(false)
         try {
             recordThread?.join(600)
@@ -79,7 +94,7 @@ class LocalWhisperEngine(
             copy
         }
         if (rawBytes.size < 3200) { // < 0.1 s
-            postStatus("Pregătit (D&TED Whisper local, 100% offline)")
+            postStatus("Pregătit (100% offline)")
             return
         }
 
@@ -92,10 +107,13 @@ class LocalWhisperEngine(
                     postStatus("Liniște — nimic de transcris.")
                     return@execute
                 }
-                val recognizer = SharedRecognizer.getOrLoad(context)
-                // Whisper ONNX decodifică max 30 s per apel: segmentăm automat în bucăți de ~25 s
-                // la punctul cel mai liniștit, astfel încât dictările lungi (1–3 min) nu pierd cuvinte.
-                val chunks = splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
+                val (recognizer, spec) = SharedRecognizer.getOrLoad(context)
+                // Parakeet TDT v3 suportă segmente lungi direct; Whisper ONNX cere ≤ 25 s per apel.
+                val chunks = if (spec.kind == OfflineModelManager.ModelKind.WHISPER) {
+                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
+                } else {
+                    splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 45, minSearchSec = 38)
+                }
                 val parts = mutableListOf<String>()
                 for (chunk in chunks) {
                     if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
@@ -113,7 +131,7 @@ class LocalWhisperEngine(
                 if (text.isNotEmpty()) {
                     mainHandler.post { onFinal(text) }
                 }
-                postStatus("Pregătit (D&TED Whisper local, 100% offline)")
+                postStatus("Pregătit (${spec.shortName}, 100% offline)")
             } catch (e: Exception) {
                 postStatus("Eroare motor local: ${e.message ?: "necunoscută"}")
             }
@@ -149,6 +167,7 @@ class LocalWhisperEngine(
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             postStatus("Microfonul nu a putut fi pornit. Verifică permisiunea.")
             isListening = false
+            mainHandler.removeCallbacks(timerTick)
             postState(false)
             recorder.release()
             return
@@ -161,7 +180,7 @@ class LocalWhisperEngine(
                 val read = recorder.read(chunk, 0, chunk.size)
                 if (read > 0) {
                     synchronized(pcmBuffer) {
-                        // Limită de siguranță 180 s (3 minute, ~5.7 MB) — segmentat automat în bucăți de <=25 s
+                        // Limită de siguranță 180 s (3 minute, ~5.7 MB)
                         if (pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 180) {
                             pcmBuffer.write(chunk, 0, read)
                         }
@@ -191,21 +210,38 @@ class LocalWhisperEngine(
     object SharedRecognizer {
         @Volatile
         private var cached: OfflineRecognizer? = null
-        private var cachedId: String? = null
+        private var cachedSpec: OfflineModelManager.ModelSpec? = null
 
         @Synchronized
-        fun getOrLoad(context: Context): OfflineRecognizer {
-            val resolved = OfflineModelManager.findAnyInstalled(context.filesDir)
-                ?: throw IllegalStateException("Modelul Whisper local lipsește.")
+        fun getOrLoad(context: Context): Pair<OfflineRecognizer, OfflineModelManager.ModelSpec> {
+            val resolved = OfflineModelManager.findAnyInstalled(
+                context.filesDir,
+                DtedPrefs.getActiveModelId(context),
+            ) ?: throw IllegalStateException("Niciun model local instalat.")
+
             val existing = cached
-            if (existing != null && cachedId == resolved.spec.id) {
-                return existing
+            val existingSpec = cachedSpec
+            if (existing != null && existingSpec?.id == resolved.spec.id) {
+                return Pair(existing, existingSpec)
             }
             existing?.release()
+
             val cpus = Runtime.getRuntime().availableProcessors()
             val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
-            val cfg = OfflineRecognizerConfig(
-                modelConfig = OfflineModelConfig(
+
+            val modelConfig = when (resolved.spec.kind) {
+                OfflineModelManager.ModelKind.NEMO_TRANSDUCER -> OfflineModelConfig(
+                    transducer = OfflineTransducerModelConfig(
+                        encoder = resolved.encoderPath,
+                        decoder = resolved.decoderPath,
+                        joiner = resolved.joinerPath.orEmpty(),
+                    ),
+                    tokens = resolved.tokensPath,
+                    modelType = "nemo_transducer",
+                    numThreads = threads,
+                    provider = "cpu",
+                )
+                OfflineModelManager.ModelKind.WHISPER -> OfflineModelConfig(
                     whisper = OfflineWhisperModelConfig(
                         encoder = resolved.encoderPath,
                         decoder = resolved.decoderPath,
@@ -215,27 +251,24 @@ class LocalWhisperEngine(
                     tokens = resolved.tokensPath,
                     numThreads = threads,
                     provider = "cpu",
-                ),
-            )
-            val created = OfflineRecognizer(null, cfg)
+                )
+            }
+
+            val created = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig))
             cached = created
-            cachedId = resolved.spec.id
-            return created
+            cachedSpec = resolved.spec
+            return Pair(created, resolved.spec)
         }
 
         @Synchronized
         fun release() {
             cached?.release()
             cached = null
-            cachedId = null
+            cachedSpec = null
         }
     }
 
     companion object {
-        /**
-         * Împarte un semnal lung (> 25 s) în segmente de cel mult 25 s, căutând punctul cu cea
-         * mai mică energie (pauză între cuvinte) în fereastra [20 s, 25 s] ca să nu taie cuvinte.
-         */
         fun splitIntoWhisperChunks(
             samples: FloatArray,
             sampleRate: Int = AudioSignalGuard.SAMPLE_RATE,

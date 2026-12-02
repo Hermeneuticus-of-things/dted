@@ -10,7 +10,7 @@
     android:paddingEnd="4dp"
     android:paddingBottom="8dp">
 
-    <!-- Bara de stare / revizuire text dictat (DEASUPRA barei de taste, ca tastele să nu sară!) -->
+    <!-- Bara de stare / revizuire text dictat (DEASUPRA, ca tastele să nu sară!) -->
     <LinearLayout
         android:id="@+id/reviewBar"
         android:layout_width="match_parent"
@@ -60,192 +60,289 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Bara D&TED (dictare locală + unelte rapide) -->
+    <!-- Bara Compactă de Dictare (vizibilă când tastatura e pliată — lasă 90% din WhatsApp/Telegram vizibil!) -->
     <LinearLayout
+        android:id="@+id/compactVoiceBar"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="2dp"
-        android:paddingEnd="2dp">
+        android:paddingEnd="2dp"
+        android:visibility="gone">
 
         <TextView
-            android:id="@+id/keyDtedMic"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_key_accent"
+            android:id="@+id/btnCompactMic"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_key_danger"
             android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="● D&amp;TED"
-            android:textColor="@color/dted_on_accent"
-            android:textSize="13sp"
+            android:text="■ Oprește  0:00"
+            android:textColor="@color/dted_on_danger"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/keyReviewMode"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:id="@+id/btnCompactExpand"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_key_action"
             android:gravity="center"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
-            android:text="Direct"
-            android:textColor="@color/dted_text"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/keyCopy"
-            android:layout_width="0dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="Copiază"
-            android:textColor="@color/dted_text"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/keyPaste"
-            android:layout_width="0dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="Lipește"
-            android:textColor="@color/dted_text"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/keyUndoPhrase"
-            android:layout_width="0dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="Șterge"
-            android:textColor="@color/dted_text"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/keySwitchIme"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="🌐"
-            android:textColor="@color/dted_text"
-            android:textSize="14sp" />
-    </LinearLayout>
-
-    <!-- Rând dedicat diacritice românești -->
-    <LinearLayout
-        android:id="@+id/rowDiacritics"
-        android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:layout_marginTop="2dp"
-        android:orientation="horizontal" />
-
-    <!-- Rândul 1 (QWERTYUIOP / 1234567890) -->
-    <LinearLayout
-        android:id="@+id/row1"
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal" />
-
-    <!-- Rândul 2 (ASDFGHJKL) -->
-    <LinearLayout
-        android:id="@+id/row2"
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="4dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:orientation="horizontal" />
-
-    <!-- Rândul 3 (Shift + ZXCVBNM + Backspace) -->
-    <LinearLayout
-        android:id="@+id/row3"
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal" />
-
-    <!-- Rândul 4 (123 + , + Spațiu + . + Enter) -->
-    <LinearLayout
-        android:id="@+id/row4"
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/keyMode"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_margin="2dp"
-            android:layout_weight="1.5"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text="123"
-            android:textColor="@color/dted_text"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/keyComma"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_margin="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_key_action"
-            android:gravity="center"
-            android:text=","
+            android:text="⌨"
             android:textColor="@color/dted_text"
             android:textSize="18sp" />
 
         <TextView
-            android:id="@+id/keySpace"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_margin="2dp"
-            android:layout_weight="4.5"
-            android:background="@drawable/bg_key_normal"
-            android:gravity="center"
-            android:text="Română · D&amp;TED"
-            android:textColor="@color/dted_muted"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/keyPeriod"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_margin="2dp"
-            android:layout_weight="1"
+            android:id="@+id/btnCompactUndo"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/bg_key_action"
             android:gravity="center"
-            android:text="."
+            android:text="⌫"
             android:textColor="@color/dted_text"
-            android:textSize="18sp" />
+            android:textSize="16sp" />
 
         <TextView
-            android:id="@+id/keyEnter"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_margin="2dp"
-            android:layout_weight="1.6"
+            android:id="@+id/btnCompactSend"
+            android:layout_width="48dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="4dp"
             android:background="@drawable/bg_key_accent"
             android:gravity="center"
             android:text="↵"
             android:textColor="@color/dted_on_accent"
-            android:textSize="18sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnCompactSwitchIme"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_key_action"
+            android:gravity="center"
+            android:text="🌐"
+            android:textColor="@color/dted_text"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- Container Tastatură Completă (se ascunde instant în Modul Compact!) -->
+    <LinearLayout
+        android:id="@+id/fullKeyboardContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Bara D&TED (dictare locală + unelte rapide) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp">
+
+            <TextView
+                android:id="@+id/keyDtedMic"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_accent"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="● D&amp;TED"
+                android:textColor="@color/dted_on_accent"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/keyReviewMode"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:text="Direct"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/keyCopy"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="Copiază"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/keyPaste"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="Lipește"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/keyUndoPhrase"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="Șterge"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/keyCollapseCompact"
+                android:layout_width="32dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="▾"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/keySwitchIme"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="🌐"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Rând opțional permanent de cifre (1-0), activabil din Setări -->
+        <LinearLayout
+            android:id="@+id/rowNumbers"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <!-- Rând dedicat diacritice românești -->
+        <LinearLayout
+            android:id="@+id/rowDiacritics"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal" />
+
+        <!-- Rândul 1 (QWERTYUIOP / 1234567890) -->
+        <LinearLayout
+            android:id="@+id/row1"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal" />
+
+        <!-- Rândul 2 (ASDFGHJKL) -->
+        <LinearLayout
+            android:id="@+id/row2"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp" />
+
+        <!-- Rândul 3 (Shift + ZXCVBNM + Backspace) -->
+        <LinearLayout
+            android:id="@+id/row3"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal" />
+
+        <!-- Rândul 4 (123 + , + Spațiu cu swipe cursor + . + Enter) -->
+        <LinearLayout
+            android:id="@+id/row4"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/keyMode"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="2dp"
+                android:layout_weight="1.5"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="123"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/keyComma"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text=","
+                android:textColor="@color/dted_text"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/keySpace"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="2dp"
+                android:layout_weight="4.5"
+                android:background="@drawable/bg_key_normal"
+                android:gravity="center"
+                android:text="Română · D&amp;TED"
+                android:textColor="@color/dted_muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/keyPeriod"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="2dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_key_action"
+                android:gravity="center"
+                android:text="."
+                android:textColor="@color/dted_text"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/keyEnter"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="2dp"
+                android:layout_weight="1.6"
+                android:background="@drawable/bg_key_accent"
+                android:gravity="center"
+                android:text="↵"
+                android:textColor="@color/dted_on_accent"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

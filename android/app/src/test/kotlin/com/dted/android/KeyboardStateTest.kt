@@ -74,4 +74,16 @@ class KeyboardStateTest {
             ),
         )
     }
+
+    @Test
+    fun doubleSpaceAndLongPressWork() {
+        val state = KeyboardState()
+        assertFalse(state.registerSpaceTap("Salut", 1000L))
+        assertTrue(state.registerSpaceTap("Salut ", 1200L))
+        assertFalse(state.registerSpaceTap("Salut ", 2000L))
+
+        assertEquals("ă", state.longPressAlternate("a"))
+        assertEquals("Ș", state.longPressAlternate("S"))
+        assertEquals("1", state.longPressAlternate("q"))
+    }
 }

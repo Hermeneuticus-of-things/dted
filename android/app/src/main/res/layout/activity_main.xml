@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:padding="12dp">
 
-    <!-- Antet D&TED -->
+    <!-- Antet curat D&TED -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -31,6 +31,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/activeModelBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/app_subtitle"
@@ -42,120 +43,61 @@
             android:id="@+id/btnBubble"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:minHeight="38dp"
             android:text="@string/btn_bubble_on"
             android:textColor="@color/dted_text"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnSettings"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="38dp"
+            android:text="⚙ Setări"
+            android:textColor="@color/dted_text"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Card configurare tastatură + model local Whisper ONNX (0% Google) -->
+    <!-- Banner discret de configurare (apare DOAR dacă lipsește modelul local) -->
     <LinearLayout
+        android:id="@+id/onboardingBanner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:background="@color/dted_panel"
-        android:orientation="vertical"
-        android:padding="10dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="10dp"
+        android:visibility="gone">
 
         <TextView
-            android:id="@+id/modelStatusText"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Motor local Whisper: verific…"
+            android:layout_weight="1"
+            android:text="Descarcă motorul local Parakeet RO / Whisper și activează tastatura D&amp;TED."
             android:textColor="@color/dted_text"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textSize="12sp" />
 
-        <ProgressBar
-            android:id="@+id/modelProgress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="8dp"
-            android:layout_marginTop="4dp"
-            android:max="100"
-            android:progressTint="@color/dted_accent"
-            android:visibility="gone" />
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
+        <Button
+            android:id="@+id/btnOpenSetup"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnDownloadBase"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:text="@string/btn_dl_base"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnDownloadTurbo"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
-                    android:text="@string/btn_dl_turbo"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnImportUsb"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="@string/btn_import_usb"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-            </LinearLayout>
-        </HorizontalScrollView>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnEnableIme"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="40dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/dted_accent"
-                android:maxLines="1"
-                android:text="@string/btn_enable_ime"
-                android:textColor="@color/dted_on_accent"
-                android:textSize="11sp" />
-
-            <Button
-                android:id="@+id/btnPickIme"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:minHeight="40dp"
-                android:layout_weight="1"
-                android:maxLines="1"
-                android:text="@string/btn_pick_ime"
-                android:textColor="@color/dted_text"
-                android:textSize="11sp" />
-        </LinearLayout>
+            android:layout_marginStart="8dp"
+            android:backgroundTint="@color/dted_accent"
+            android:minHeight="36dp"
+            android:text="Configurează →"
+            android:textColor="@color/dted_on_accent"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <!-- Bara de unelte editor -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:scrollbars="none">
 
         <LinearLayout
@@ -167,7 +109,7 @@
                 android:id="@+id/btnCopy"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="38dp"
                 android:layout_marginEnd="6dp"
                 android:text="@string/btn_copy"
                 android:textColor="@color/dted_text"
@@ -177,7 +119,7 @@
                 android:id="@+id/btnShare"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="38dp"
                 android:layout_marginEnd="6dp"
                 android:text="@string/btn_share"
                 android:textColor="@color/dted_text"
@@ -187,39 +129,39 @@
                 android:id="@+id/btnUndoSentence"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="38dp"
                 android:layout_marginEnd="6dp"
                 android:text="@string/btn_undo_sentence"
                 android:textColor="@color/dted_text"
                 android:textSize="12sp" />
 
             <Button
-                android:id="@+id/btnTerms"
+                android:id="@+id/btnClearEditor"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:text="@string/btn_terms"
+                android:layout_height="38dp"
+                android:text="Golește"
                 android:textColor="@color/dted_text"
                 android:textSize="12sp" />
         </LinearLayout>
     </HorizontalScrollView>
 
-    <!-- Editor principal pe hârtie caldă -->
+    <!-- Editor principal spațios pe hârtie caldă -->
     <EditText
         android:id="@+id/editorText"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
         android:background="@drawable/bg_editor_paper"
         android:gravity="top|start"
         android:hint="@string/editor_hint"
         android:inputType="textMultiLine|textCapSentences"
-        android:lineSpacingMultiplier="1.3"
-        android:padding="12dp"
+        android:lineSpacingMultiplier="1.35"
+        android:padding="14dp"
         android:textColor="@color/dted_text"
         android:textColorHint="@color/dted_muted"
-        android:textSize="16sp" />
+        android:textSize="17sp" />
 
     <!-- Text live provizoriu -->
     <TextView
@@ -238,7 +180,7 @@
         android:id="@+id/btnDictate"
         android:layout_width="match_parent"
         android:layout_height="52dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:backgroundTint="@color/dted_danger"
         android:text="@string/btn_dictate"
         android:textColor="@color/dted_on_danger"
