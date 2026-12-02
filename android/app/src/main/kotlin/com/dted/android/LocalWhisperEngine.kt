@@ -71,8 +71,16 @@ class LocalWhisperEngine(
         if (isListening) return
         val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, DtedPrefs.getActiveModelId(context))
         if (resolved == null) {
-            Log.w(TAG, "start() aborted: no local model installed")
-            postStatus("Descarcă mai întâi un model local din Setări D&Ted.")
+            Log.w(TAG, "start() waiting: triggering automatic GitHub model download")
+            AutoModelProvisioner.ensureDefaultModelAsync(context)
+            val snap = AutoModelProvisioner.currentSnapshot(context)
+            postStatus(
+                if (snap.state == AutoModelProvisioner.State.DOWNLOADING) {
+                    "Se descarcă automat modelul vocal (${snap.percent}%)…"
+                } else {
+                    "Pornesc descărcarea automată a modelului vocal de pe GitHub…"
+                },
+            )
             return
         }
         // Oprim obligatoriu orice altă instanță activă (ex. MainActivity sau bula flotantă)
@@ -204,7 +212,7 @@ class LocalWhisperEngine(
                     context = context,
                     samples = normalized,
                     initialPrompt = recentPromptContext,
-                    beamSize = 5,
+                    beamSize = 1,
                 )
                 val elapsed = System.currentTimeMillis() - t0
                 SharedRecognizer.recordDecodeLatency(elapsed)
@@ -329,13 +337,14 @@ class LocalWhisperEngine(
                         chunksSincePreview++
                     }
 
-                    // Segmentare naturală pentru română vorbită fluent:
-                    // - pauză reală ~1,1 s după voce (NU 0,6 s care tăia la fiecare respirație!)
-                    // - micro-pauză naturală de 0,3 s după 7,0 s de vorbire
-                    // - limită sigură 12,0 s (cu overlap audio 0,5 s păstrat în buffer ca să nu taie cuvinte!)
-                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 8 && silenceChunks >= 11
-                    val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 70 && silenceChunks >= 3
-                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 120
+                    // Segmentare naturală și rapidă pentru română vorbită fluent:
+                    // - pauză reală ~0,9 s după voce
+                    // - micro-pauză naturală de 0,3 s după 6,0 s de vorbire
+                    // - limită sigură 10,0 s (cu overlap audio 0,5 s păstrat în buffer)
+                    // Fără interimPreview concurent pe single-thread executor (evită cozile de 20+ secunde!).
+                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 7 && silenceChunks >= 9
+                    val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 60 && silenceChunks >= 3
+                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 100
                     if (shouldFlushOnPause || shouldFlushOnDip || shouldFlushOnLength) {
                         val fullBytes = pcmBuffer.toByteArray()
                         toFlush = fullBytes
@@ -352,10 +361,6 @@ class LocalWhisperEngine(
                         silenceChunks = 0
                         chunksSincePreview = 0
                         segmentGeneration.incrementAndGet()
-                    } else if (speechDetectedInSegment && segmentChunks >= 20 && chunksSincePreview >= 20 && !isInterimBusy.get() && !isDecodingFinal) {
-                        // Previzualizare live la fiecare ~2 s (nu sufocă CPU-ul și nu întârzie flush-ul final!)
-                        toPreview = pcmBuffer.toByteArray() to segmentGeneration.get()
-                        chunksSincePreview = 0
                     }
                 }
 
@@ -484,7 +489,7 @@ class LocalWhisperEngine(
                 language = lang,
                 requestedProvider = "cpu",
                 initializedProvider = "whisper.cpp-neon",
-                confirmedExecution = "CPU ARM64 NEON ($threads fire · beam=5)",
+                confirmedExecution = "CPU ARM64 NEON+SDOT ($threads fire · Q4_0 · audio_ctx dinamic)",
                 didFallbackToCpu = false,
                 fallbackReason = null,
                 threads = threads,
@@ -592,7 +597,7 @@ class LocalWhisperEngine(
                 language = language.lowercase(),
                 requestedProvider = "cpu",
                 initializedProvider = "whisper.cpp-neon",
-                confirmedExecution = "CPU ARM64 NEON ($threads fire · beam=5)",
+                confirmedExecution = "CPU ARM64 NEON+SDOT ($threads fire · Q4_0 · audio_ctx dinamic)",
                 didFallbackToCpu = false,
                 fallbackReason = null,
                 threads = threads,
@@ -603,13 +608,13 @@ class LocalWhisperEngine(
             return Pair(ptr, resolved.spec)
         }
 
-        /** Decodare prin `whisper.cpp` GGML cu `beam_size=5` + context continuu (`initial_prompt`). */
+        /** Decodare rapidă prin `whisper.cpp` GGML Q4_0 SDOT + `audio_ctx` dinamic + context continuu (`initial_prompt`). */
         @Synchronized
         fun decodeSamples(
             context: Context,
             samples: FloatArray,
             initialPrompt: String = "",
-            beamSize: Int = 5,
+            beamSize: Int = 1,
             modelIdOverride: String? = null,
             providerOverride: String? = null,
             languageOverride: String? = null,
