@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
         DtedPrefs.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        DtedPrefs.applySystemBarsAppearance(this)
 
         val root = findViewById<View>(R.id.mainRoot)
         val basePad = (12 * resources.displayMetrics.density).toInt()

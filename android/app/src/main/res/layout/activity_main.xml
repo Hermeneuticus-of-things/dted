@@ -93,58 +93,72 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Bara de unelte editor -->
-    <HorizontalScrollView
+    <!-- Bara de unelte editor (responsive cu weight — 0 tăieri pe orice ecran!) -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:scrollbars="none">
+        android:orientation="horizontal">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+        <Button
+            android:id="@+id/btnCopy"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="@string/btn_copy"
+            android:textColor="@color/dted_text"
+            android:textSize="11sp" />
 
-            <Button
-                android:id="@+id/btnCopy"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:layout_marginEnd="6dp"
-                android:text="@string/btn_copy"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
+        <Button
+            android:id="@+id/btnShare"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="@string/btn_share"
+            android:textColor="@color/dted_text"
+            android:textSize="11sp" />
 
-            <Button
-                android:id="@+id/btnShare"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:layout_marginEnd="6dp"
-                android:text="@string/btn_share"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
+        <Button
+            android:id="@+id/btnUndoSentence"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="Anulează"
+            android:textColor="@color/dted_text"
+            android:textSize="11sp" />
 
-            <Button
-                android:id="@+id/btnUndoSentence"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:layout_marginEnd="6dp"
-                android:text="@string/btn_undo_sentence"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnClearEditor"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:text="Golește"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </HorizontalScrollView>
+        <Button
+            android:id="@+id/btnClearEditor"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="Golește"
+            android:textColor="@color/dted_text"
+            android:textSize="11sp" />
+    </LinearLayout>
 
     <!-- Editor principal spațios pe hârtie caldă -->
     <EditText
