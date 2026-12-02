@@ -85,8 +85,8 @@ class OfflineEngineSupportTest {
             audio[i] = 0f
         }
         val chunks = LocalWhisperEngine.splitIntoWhisperChunks(audio, sr)
-        assertTrue(chunks.size == 3)
-        assertTrue(chunks.all { it.size <= 25 * sr })
+        assertTrue("Expected >= 4 chunks for 55s with 12s maxChunkSec, got ${chunks.size}", chunks.size >= 4)
+        assertTrue(chunks.all { it.size <= 12 * sr })
         assertTrue(chunks.sumOf { it.size } == audio.size)
     }
 

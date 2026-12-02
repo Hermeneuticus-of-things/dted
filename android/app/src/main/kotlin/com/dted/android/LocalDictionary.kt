@@ -42,22 +42,28 @@ object LocalDictionary {
     @Synchronized
     fun loadFromAssets(context: Context): Int {
         if (roExtendedLoaded) return roExtendedSet.size
+        return context.assets.open("dict_ro.txt").bufferedReader().useLines { loadFromLines(it) }
+    }
+
+    @Synchronized
+    internal fun loadFromLines(lines: Sequence<String>): Int {
+        if (roExtendedLoaded) return roExtendedSet.size
         val set = HashSet<String>(180_000)
         val strippedMap = HashMap<String, MutableList<String>>(160_000)
         val prefixMap = HashMap<String, MutableList<String>>(1024)
-        context.assets.open("dict_ro.txt").bufferedReader().useLines { lines ->
-            for (raw in lines) {
-                val w = raw.trim()
-                if (w.length < 2) continue
-                val low = w.lowercase()
-                set.add(low)
-                val norm = stripDiacritics(low)
-                strippedMap.getOrPut(norm) { ArrayList(1) }.add(w)
-                if (norm.length >= 2) {
-                    val p2 = norm.substring(0, 2)
-                    val bucket = prefixMap.getOrPut(p2) { ArrayList(64) }
-                    if (bucket.size < 400) bucket.add(w)
-                }
+        val foreignNoise = setOf("keyboard", "hello", "bonjour", "merci", "thanks", "please")
+        for (raw in lines) {
+            val w = raw.trim()
+            if (w.length < 2) continue
+            val low = w.lowercase()
+            if (low in foreignNoise) continue
+            set.add(low)
+            val norm = stripDiacritics(low)
+            strippedMap.getOrPut(norm) { ArrayList(1) }.add(w)
+            if (norm.length >= 2) {
+                val p2 = norm.substring(0, 2)
+                val bucket = prefixMap.getOrPut(p2) { ArrayList(64) }
+                if (bucket.size < 400) bucket.add(w)
             }
         }
         roExtendedSet = set
@@ -86,9 +92,13 @@ object LocalDictionary {
         "sa", "s-a", "sau", "s-au", "ia", "i-a", "la", "l-a",
         "neam", "ne-am", "mai", "m-ai", "măi", "nai", "n-ai",
         "cea", "ce-a", "cel", "ce-l", "niciun", "nicio",
-        "odată", "odata", "demult", "fata", "fața", "peste", "pește",
-        "copii", "copiii", "fi", "fii", "ca", "că", "si", "și",
-        "in", "în", "un", "o", "cu", "pe", "de", "nu", "da", "pe",
+        "odată", "odata", "demult", "întruna", "intruna", "într-una", "intr-una",
+        "fata", "fața", "fată", "peste", "pește", "masa", "masă",
+        "cara", "cară", "rau", "rău", "sara", "sară", "pata", "pată",
+        "vara", "vară", "casa", "casă", "par", "păr",
+        "copii", "copiii", "fi", "fii", "aceeași", "aceeasi", "aceiași", "aceiasi",
+        "noștri", "nostri", "ca", "că", "si", "și",
+        "in", "în", "un", "o", "cu", "pe", "de", "nu", "da",
     )
 
     private val RO_BASE = listOf(
@@ -113,6 +123,8 @@ object LocalDictionary {
         "ortografie", "punctuație", "cratimă", "flexiune", "conjugare", "substantiv", "adjectiv", "pronume",
         "predicat", "subiect", "complement", "atribut", "propoziții", "paragrafe", "document", "manuscris",
         "editare", "corectare", "predicție", "sugestie", "confidențialitate", "securitate", "accesibilitate",
+        "jurisprudență", "criptografie", "infrastructură", "amortizare", "disponibilitate", "morfologie", "semantică",
+        "merge", "vorbi", "frumos",
     )
 
     private val FR_BASE = listOf(
@@ -239,7 +251,7 @@ object LocalDictionary {
             KeyboardState.Language.FR -> NEXT_WORD_FR
             KeyboardState.Language.EN -> NEXT_WORD_EN
         }
-        val hits = primary[key] ?: NEXT_WORD_RO[key] ?: NEXT_WORD_EN[key] ?: NEXT_WORD_FR[key]
+        val hits = primary[key]
         return hits?.take(limit) ?: emptyList()
     }
 
@@ -270,11 +282,17 @@ object LocalDictionary {
         }
         val pool = (custom + learned + base + extraBucket).distinct()
 
-        // 1. Potrivire exactă de prefix (prioritar termeni personali & învățați, apoi dicționarul limbii active)
+        // 1. Potrivire exactă de prefix (prioritar: personal/învățat -> vocabular uzual de bază -> dicționar extins 172k)
+        val baseSet = base.toHashSet()
         val prefixMatches = pool.filter { stripDiacritics(it).startsWith(normPrefix) }
             .sortedWith(
-                compareBy<String> { if (it in custom || it in learned) 0 else 1 }
-                    .thenBy { it.length },
+                compareBy<String> {
+                    when {
+                        it in custom || it in learned -> 0
+                        it in baseSet -> 1
+                        else -> 2
+                    }
+                }.thenBy { it.length },
             )
 
         if (prefixMatches.size >= limit) {
@@ -298,6 +316,54 @@ object LocalDictionary {
         return preserveCase(clean, (prefixMatches + fuzzy).distinct().take(limit))
     }
 
+    /**
+     * Recunoaștere morfologică ușoară O(1) pentru flexiunile românești (articole enclitice,
+     * plurale, genitiv-dativ, conjugări verbale, gerunzii, participii) pornind de la dicționarul
+     * de bază și lexiconul Hunspell ro_RO (172k cuvinte), fără a necesita toate formele expandate.
+     */
+    fun isValidRomanianInflection(word: String): Boolean {
+        val w = word.trim().lowercase()
+        if (w.length < 4) return false
+        fun inDict(candidate: String): Boolean =
+            candidate in roExtendedSet || RO_BASE.any { it.equals(candidate, ignoreCase = true) }
+
+        if (inDict(w)) return true
+
+        val rules: List<Pair<String, List<String>>> = listOf(
+            "ului" to listOf("", "u", "e"),
+            "ilor" to listOf("", "e", "i", "ă", "a"),
+            "elor" to listOf("", "e", "ă", "a"),
+            "iseră" to listOf("i", "e"),
+            "aseră" to listOf("a"),
+            "useră" to listOf("e", "a"),
+            "ește" to listOf("i", "e", "esc"),
+            "ești" to listOf("esc", "i", "e"),
+            "eau" to listOf("e", "i", "a"),
+            "ând" to listOf("e", "a", "î"),
+            "ind" to listOf("i", "e"),
+            "em" to listOf("e", "i", "a"),
+            "ii" to listOf("e", "iu", "ie", ""),
+            "ile" to listOf("e", "ă", ""),
+            "ele" to listOf("e", "ă", ""),
+            "ul" to listOf("", "u"),
+            "le" to listOf("", "e"),
+        )
+        for ((suffix, replacements) in rules) {
+            if (w.endsWith(suffix) && w.length - suffix.length >= 3) {
+                val stem = w.dropLast(suffix.length)
+                for (rep in replacements) {
+                    val cand = stem + rep
+                    if (inDict(cand)) return true
+                    // Alternanțe fonetice românești (ș/s ex. frumoșilor -> frumos, ț/t, șt/sc ex. românești -> românesc)
+                    if (stem.endsWith("ș") && inDict(stem.dropLast(1) + "s" + rep)) return true
+                    if (stem.endsWith("ț") && inDict(stem.dropLast(1) + "t" + rep)) return true
+                    if (stem.endsWith("șt") && inDict(stem.dropLast(2) + "sc" + rep)) return true
+                }
+            }
+        }
+        return false
+    }
+
     /** Clasifică explicit cuvântul pentru a separa cuvintele necunoscute valide de greșelile sigure. */
     fun classifyWord(
         typedWord: String,
@@ -309,6 +375,9 @@ object LocalDictionary {
         val lower = clean.lowercase()
         val base = baseWordsFor(lang)
         if (base.any { it.equals(lower, ignoreCase = true) } || learned.any { it.equals(lower, ignoreCase = true) }) {
+            return WordClass.VALID
+        }
+        if (lang == KeyboardState.Language.RO && roExtendedLoaded && (lower in roExtendedSet || isValidRomanianInflection(lower))) {
             return WordClass.VALID
         }
         if (lang == KeyboardState.Language.RO && lower in RO_CONTEXTUAL_PROTECTED) {
@@ -349,7 +418,7 @@ object LocalDictionary {
         val base = baseWordsFor(lang)
         // Cuvânt valid în dicționarul de bază sau în dicționarul extins ro_RO (172k cuvinte) -> păstrat intact!
         if (base.any { it.equals(lower, ignoreCase = true) }) return null
-        if (lang == KeyboardState.Language.RO && roExtendedLoaded && lower in roExtendedSet) return null
+        if (lang == KeyboardState.Language.RO && roExtendedLoaded && (lower in roExtendedSet || isValidRomanianInflection(lower))) return null
 
         val norm = stripDiacritics(clean)
         // 1. Diacritice lipsă UNAMBIGUE (exact 1 candidat în dicționar; dacă sunt >=2 ex. fata/fața, NU corectăm automat!)

@@ -34,6 +34,8 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnThemeSystem: Button
     private lateinit var btnThemeLight: Button
     private lateinit var btnThemeDark: Button
+    private lateinit var btnProvider: Button
+    private lateinit var txtHardwareDiagnostic: TextView
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     @Volatile
@@ -374,23 +376,14 @@ class SettingsActivity : AppCompatActivity() {
             refreshViewModeBtn()
         }
 
-        val btnProvider = findViewById<Button>(R.id.btnToggleProvider)
-        fun refreshProviderBtn() {
-            val tel = LocalWhisperEngine.SharedRecognizer.currentTelemetry(this)
-            val fb = if (tel.didFallbackToCpu) " · fallback CPU" else ""
-            val ms = if (tel.lastDecodeMs > 0) " · ${tel.lastDecodeMs} ms" else ""
-            btnProvider.text = if (tel.requestedProvider == "nnapi") {
-                "Accelerare: NNAPI solicitat · Execuție: ${tel.confirmedExecution}$fb$ms"
-            } else {
-                "Accelerare: CPU (${tel.threads} fire · confirmat)$ms"
-            }
-        }
-        refreshProviderBtn()
+        btnProvider = findViewById(R.id.btnToggleProvider)
+        txtHardwareDiagnostic = findViewById(R.id.txtHardwareDiagnostic)
+        refreshHardwareDiagnosticUi()
         btnProvider.setOnClickListener {
             val next = if (DtedPrefs.getInferenceProvider(this) == "cpu") "nnapi" else "cpu"
             DtedPrefs.setInferenceProvider(this, next)
             LocalWhisperEngine.SharedRecognizer.release()
-            refreshProviderBtn()
+            refreshHardwareDiagnosticUi()
         }
 
         val editTerms = findViewById<EditText>(R.id.editSettingsTerms)
@@ -440,17 +433,42 @@ class SettingsActivity : AppCompatActivity() {
         btnThemeDark.text = if (current == DtedPrefs.THEME_DARK) "✓ Întunecat" else "Întunecat"
     }
 
-    private fun refreshModelsUi() {
-        val active = OfflineModelManager.findAnyInstalled(filesDir, DtedPrefs.getActiveModelId(this))
-        modelStatusText.text = if (active != null) {
-            "✓ Activ acum: ${active.spec.label}"
+    override fun onResume() {
+        super.onResume()
+        refreshModelsUi()
+        refreshHardwareDiagnosticUi()
+    }
+
+    private fun refreshHardwareDiagnosticUi() {
+        val tel = LocalWhisperEngine.SharedRecognizer.currentTelemetry(this)
+        val fb = if (tel.didFallbackToCpu) " · fallback CPU" else ""
+        val ms = if (tel.lastDecodeMs > 0) " · ${tel.lastDecodeMs} ms" else ""
+        btnProvider.text = if (tel.requestedProvider == "nnapi") {
+            "Accelerare: NNAPI solicitat · Execuție: ${tel.confirmedExecution}$fb$ms"
         } else {
-            "Niciun model descărcat încă. Recomandăm Parakeet TDT v3 RO (465 MB)."
+            "Accelerare: CPU (${tel.threads} fire · confirmat)$ms"
+        }
+        txtHardwareDiagnostic.text = LocalWhisperEngine.SharedRecognizer.buildHardwareDiagnosticReport(this)
+    }
+
+    private fun refreshModelsUi() {
+        val requestedId = DtedPrefs.getActiveModelId(this)
+        val active = OfflineModelManager.findAnyInstalled(filesDir, requestedId)
+        modelStatusText.text = when {
+            active != null && active.spec.id != requestedId ->
+                "⚠ Activ prin fallback: ${active.spec.label} (solicitat: $requestedId nu este instalat)"
+            active != null ->
+                "✓ Activ acum: ${active.spec.label}"
+            else ->
+                "Niciun model descărcat încă. Recomandăm Whisper Turbo RO (563 MB)."
         }
 
         updateModelButton(btnModelParakeet, OfflineModelManager.PARAKEET_TDT_V3, active?.spec?.id)
         updateModelButton(btnModelTurbo, OfflineModelManager.WHISPER_TURBO, active?.spec?.id)
         updateModelButton(btnModelBase, OfflineModelManager.WHISPER_BASE, active?.spec?.id)
+        if (::txtHardwareDiagnostic.isInitialized) {
+            refreshHardwareDiagnosticUi()
+        }
     }
 
     private fun updateModelButton(btn: Button, spec: OfflineModelManager.ModelSpec, activeId: String?) {
