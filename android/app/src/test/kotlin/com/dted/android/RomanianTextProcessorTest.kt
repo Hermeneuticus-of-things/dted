@@ -37,4 +37,11 @@ class RomanianTextProcessorTest {
         assertEquals("am trimis la ANAF din Cluj-Napoca.", fixed)
         assertEquals("Prima frază.", RomanianTextProcessor.removeLastSentence("Prima frază. A doua frază"))
     }
+
+    @Test
+    fun foreignCyrillicHallucinationsAreFilteredOut() {
+        assertTrue(RomanianTextProcessor.containsForeignNonLatinScript("Привет мир"))
+        assertEquals("", RomanianTextProcessor.processDictatedChunk("Привет, как дела"))
+        assertFalse(RomanianTextProcessor.containsForeignNonLatinScript("Bună ziua, ce faci?"))
+    }
 }

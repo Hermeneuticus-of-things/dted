@@ -133,7 +133,7 @@
                 android:progressTint="@color/dted_accent"
                 android:visibility="gone" />
 
-            <!-- Parakeet TDT v3 RO -->
+            <!-- Whisper Turbo RO (Recomandat pentru română strictă) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -150,7 +150,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Parakeet TDT v3 RO (Recomandat)"
+                        android:text="Whisper Turbo RO (Recomandat · Română strictă)"
                         android:textColor="@color/dted_text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -158,13 +158,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Ultra-rapid pe mobil, foarte precis în română · 465 MB"
+                        android:text="Blochează limba română (nu sare în EN/RU), clasa Desktop · 563 MB"
                         android:textColor="@color/dted_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
 
                 <Button
-                    android:id="@+id/btnModelParakeet"
+                    android:id="@+id/btnModelTurbo"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:backgroundTint="@color/dted_accent"
@@ -174,7 +174,7 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- Whisper Turbo RO -->
+            <!-- Parakeet TDT v3 Multi -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -191,7 +191,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Whisper Turbo RO"
+                        android:text="Parakeet TDT v3 (Multi-limbă rapid)"
                         android:textColor="@color/dted_text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -199,13 +199,13 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Clasa Desktop, diacritice excelente · 563 MB"
+                        android:text="Ultra-rapid, auto-detectează 25 limbi (poate sări în EN) · 465 MB"
                         android:textColor="@color/dted_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
 
                 <Button
-                    android:id="@+id/btnModelTurbo"
+                    android:id="@+id/btnModelParakeet"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

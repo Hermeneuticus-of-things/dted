@@ -25,30 +25,30 @@ object OfflineModelManager {
         val requiredFiles: List<String>,
     )
 
-    val PARAKEET_TDT_V3 = ModelSpec(
-        id = "parakeet-tdt-v3",
-        shortName = "Parakeet v3 RO",
-        label = "Parakeet TDT v3 RO (recomandat · ultra-rapid, 465 MB)",
-        kind = ModelKind.NEMO_TRANSDUCER,
-        archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
-        sizeMb = 465,
-        requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
-    )
-
     val WHISPER_TURBO = ModelSpec(
         id = "whisper-turbo",
         shortName = "Whisper Turbo RO",
-        label = "Whisper Turbo RO (clasa Desktop, 563 MB)",
+        label = "Whisper Turbo RO (recomandat · română strictă, 563 MB)",
         kind = ModelKind.WHISPER,
         archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
         sizeMb = 563,
         requiredFiles = listOf("turbo-encoder.int8.onnx", "turbo-decoder.int8.onnx", "turbo-tokens.txt"),
     )
 
+    val PARAKEET_TDT_V3 = ModelSpec(
+        id = "parakeet-tdt-v3",
+        shortName = "Parakeet v3 Multi",
+        label = "Parakeet TDT v3 (multi-limbă auto-detect, 465 MB)",
+        kind = ModelKind.NEMO_TRANSDUCER,
+        archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+        sizeMb = 465,
+        requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+    )
+
     val WHISPER_BASE = ModelSpec(
         id = "whisper-base",
         shortName = "Whisper Base RO",
-        label = "Whisper Base RO (ușor și rapid, 207 MB)",
+        label = "Whisper Base RO (română strictă, ușor, 207 MB)",
         kind = ModelKind.WHISPER,
         archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2",
         sizeMb = 207,
@@ -58,7 +58,7 @@ object OfflineModelManager {
     // Alias compatibil cu testele anterioare
     val WHISPER_RO_ONNX = WHISPER_TURBO
 
-    val ALL_MODELS: List<ModelSpec> = listOf(PARAKEET_TDT_V3, WHISPER_TURBO, WHISPER_BASE)
+    val ALL_MODELS: List<ModelSpec> = listOf(WHISPER_TURBO, PARAKEET_TDT_V3, WHISPER_BASE)
 
     data class ResolvedModel(
         val spec: ModelSpec,
