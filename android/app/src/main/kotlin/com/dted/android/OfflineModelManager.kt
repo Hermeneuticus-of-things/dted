@@ -11,6 +11,8 @@ import java.security.MessageDigest
 object OfflineModelManager {
 
     enum class ModelKind {
+        WHISPER_CPP_GGML,
+        NEMO_CTC,
         NEMO_TRANSDUCER,
         WHISPER,
     }
@@ -23,6 +25,36 @@ object OfflineModelManager {
         val archiveUrl: String,
         val sizeMb: Int,
         val requiredFiles: List<String>,
+        val directFiles: Map<String, String> = emptyMap(),
+    )
+
+    val EEK_WHISPER_TURBO_RO_Q5 = ModelSpec(
+        id = "eek-whisper-turbo-ro-q5",
+        shortName = "eek Whisper Turbo RO (Desktop)",
+        label = "eek Whisper Turbo RO Q5_0 (Clasa Desktop · 5,4% WER, beam=5 · 570 MB)",
+        kind = ModelKind.WHISPER_CPP_GGML,
+        archiveUrl = "",
+        sizeMb = 570,
+        requiredFiles = listOf("ggml-eek-whisper-turbo-ro-q5_0.bin"),
+        directFiles = mapOf(
+            "ggml-eek-whisper-turbo-ro-q5_0.bin" to
+                "https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v1/ggml-eek-whisper-turbo-ro-q5_0.bin",
+        ),
+    )
+
+    val SPED_PARAKEET_RO = ModelSpec(
+        id = "sped-parakeet-ro",
+        shortName = "SpeD Parakeet RO (UPB)",
+        label = "SpeD Parakeet RO 110M (UPB 2.600h română, FP32 · 453 MB)",
+        kind = ModelKind.NEMO_CTC,
+        archiveUrl = "",
+        sizeMb = 453,
+        requiredFiles = listOf("model.onnx", "model.onnx.data", "tokens.txt"),
+        directFiles = mapOf(
+            "model.onnx" to "https://huggingface.co/AlinClaudiu/SpeD-ParakeetRo-110M-onnx/resolve/main/model.onnx",
+            "model.onnx.data" to "https://huggingface.co/AlinClaudiu/SpeD-ParakeetRo-110M-onnx/resolve/main/model.onnx.data",
+            "tokens.txt" to "https://huggingface.co/AlinClaudiu/SpeD-ParakeetRo-110M-onnx/resolve/main/vocab.txt",
+        ),
     )
 
     val WHISPER_TURBO = ModelSpec(
@@ -58,7 +90,7 @@ object OfflineModelManager {
     // Alias compatibil cu testele anterioare
     val WHISPER_RO_ONNX = WHISPER_TURBO
 
-    val ALL_MODELS: List<ModelSpec> = listOf(WHISPER_TURBO, PARAKEET_TDT_V3, WHISPER_BASE)
+    val ALL_MODELS: List<ModelSpec> = listOf(EEK_WHISPER_TURBO_RO_Q5, SPED_PARAKEET_RO, WHISPER_TURBO, PARAKEET_TDT_V3, WHISPER_BASE)
 
     data class ResolvedModel(
         val spec: ModelSpec,
@@ -95,6 +127,31 @@ object OfflineModelManager {
         val dir = modelDirectory(baseDir, spec)
         if (!dir.isDirectory) return null
         val files = dir.walkTopDown().filter { it.isFile && it.length() > 0L }.toList()
+        if (spec.kind == ModelKind.WHISPER_CPP_GGML) {
+            val bin = files.firstOrNull { it.name.endsWith(".bin") } ?: return null
+            return ResolvedModel(
+                spec = spec,
+                encoderPath = bin.absolutePath,
+                decoderPath = "",
+                joinerPath = null,
+                tokensPath = "",
+            )
+        }
+        if (spec.kind == ModelKind.NEMO_CTC) {
+            val model = files.firstOrNull { it.name.endsWith(".onnx") } ?: return null
+            val tokens = files.firstOrNull { it.name.endsWith("tokens.txt") || it.name.endsWith("vocab.txt") } ?: return null
+            // Dacă modelul folosește external data (model.onnx.data), verificăm să existe și el
+            if ("model.onnx.data" in spec.requiredFiles && files.none { it.name == "model.onnx.data" }) {
+                return null
+            }
+            return ResolvedModel(
+                spec = spec,
+                encoderPath = model.absolutePath,
+                decoderPath = "",
+                joinerPath = null,
+                tokensPath = tokens.absolutePath,
+            )
+        }
         val encoder = files.firstOrNull { it.name.contains("encoder") && it.name.endsWith(".int8.onnx") }
             ?: files.firstOrNull { it.name.contains("encoder") && it.name.endsWith(".onnx") }
             ?: return null

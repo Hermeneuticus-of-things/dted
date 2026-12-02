@@ -23,11 +23,13 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Fetch sherpa-onnx 2.0.3 AAR (100% local Whisper ONNX, zero Google)
+      - name: Fetch sherpa-onnx 2.0.3 AAR and optional whisper.cpp ARM64 JNI
         run: |
-          mkdir -p app/libs
+          mkdir -p app/libs app/src/main/jniLibs/arm64-v8a
           curl -fsSL -o app/libs/sherpa-onnx-2.0.3.aar \
             https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar
+          curl -fsSL -o app/src/main/jniLibs/arm64-v8a/libdted_whisper.so \
+            https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v1/libdted_whisper-arm64-v8a.so || true
       - name: Gradle permissions
         run: chmod +x gradlew
       - name: Run Android unit tests and assemble APK

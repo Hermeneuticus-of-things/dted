@@ -27,6 +27,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var modelStatusText: TextView
     private lateinit var modelProgress: ProgressBar
+    private lateinit var btnModelEekRo: Button
+    private lateinit var btnModelSpedRo: Button
     private lateinit var btnModelParakeet: Button
     private lateinit var btnModelTurbo: Button
     private lateinit var btnModelBase: Button
@@ -83,6 +85,8 @@ class SettingsActivity : AppCompatActivity() {
 
         modelStatusText = findViewById(R.id.settingsModelStatus)
         modelProgress = findViewById(R.id.settingsModelProgress)
+        btnModelEekRo = findViewById(R.id.btnModelEekRo)
+        btnModelSpedRo = findViewById(R.id.btnModelSpedRo)
         btnModelParakeet = findViewById(R.id.btnModelParakeet)
         btnModelTurbo = findViewById(R.id.btnModelTurbo)
         btnModelBase = findViewById(R.id.btnModelBase)
@@ -105,6 +109,8 @@ class SettingsActivity : AppCompatActivity() {
             refreshThemeButtons()
         }
 
+        btnModelEekRo.setOnClickListener { onModelAction(OfflineModelManager.EEK_WHISPER_TURBO_RO_Q5) }
+        btnModelSpedRo.setOnClickListener { onModelAction(OfflineModelManager.SPED_PARAKEET_RO) }
         btnModelParakeet.setOnClickListener { onModelAction(OfflineModelManager.PARAKEET_TDT_V3) }
         btnModelTurbo.setOnClickListener { onModelAction(OfflineModelManager.WHISPER_TURBO) }
         btnModelBase.setOnClickListener { onModelAction(OfflineModelManager.WHISPER_BASE) }
@@ -463,6 +469,8 @@ class SettingsActivity : AppCompatActivity() {
                 "Niciun model descărcat încă. Recomandăm Whisper Turbo RO (563 MB)."
         }
 
+        updateModelButton(btnModelEekRo, OfflineModelManager.EEK_WHISPER_TURBO_RO_Q5, active?.spec?.id)
+        updateModelButton(btnModelSpedRo, OfflineModelManager.SPED_PARAKEET_RO, active?.spec?.id)
         updateModelButton(btnModelParakeet, OfflineModelManager.PARAKEET_TDT_V3, active?.spec?.id)
         updateModelButton(btnModelTurbo, OfflineModelManager.WHISPER_TURBO, active?.spec?.id)
         updateModelButton(btnModelBase, OfflineModelManager.WHISPER_BASE, active?.spec?.id)
@@ -535,6 +543,10 @@ class SettingsActivity : AppCompatActivity() {
             try {
                 val names = uris.mapNotNull { queryFileName(it) }
                 val spec = when {
+                    names.any { it.endsWith(".bin", ignoreCase = true) } ->
+                        OfflineModelManager.EEK_WHISPER_TURBO_RO_Q5
+                    names.any { it.endsWith(".onnx.data", ignoreCase = true) || it.equals("model.onnx", ignoreCase = true) } ->
+                        OfflineModelManager.SPED_PARAKEET_RO
                     names.any { it.contains("joiner", ignoreCase = true) } -> OfflineModelManager.PARAKEET_TDT_V3
                     names.any { it.contains("turbo", ignoreCase = true) } -> OfflineModelManager.WHISPER_TURBO
                     else -> OfflineModelManager.WHISPER_BASE
@@ -543,7 +555,7 @@ class SettingsActivity : AppCompatActivity() {
                 targetDir.mkdirs()
                 for (uri in uris) {
                     val name = queryFileName(uri) ?: continue
-                    if (name.endsWith(".onnx") || name.endsWith("tokens.txt")) {
+                    if (name.endsWith(".bin") || name.endsWith(".onnx") || name.endsWith(".onnx.data") || name.endsWith("tokens.txt") || name.endsWith("vocab.txt")) {
                         contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(File(targetDir, name)).use { out ->
                                 input.copyTo(out, bufferSize = 64 * 1024)
@@ -584,6 +596,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setButtonsEnabled(enabled: Boolean) {
+        btnModelEekRo.isEnabled = enabled
+        btnModelSpedRo.isEnabled = enabled
         btnModelParakeet.isEnabled = enabled
         btnModelTurbo.isEnabled = enabled
         btnModelBase.isEnabled = enabled
