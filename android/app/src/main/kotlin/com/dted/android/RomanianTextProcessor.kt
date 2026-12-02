@@ -1,0 +1,136 @@
+package com.dted.android
+
+import java.text.Normalizer
+
+/**
+ * Procesare de text în limba română (paritate cu D&TED Desktop):
+ * - normalizare diacritice (ş/ţ -> ș/ț, NFC);
+ * - comenzi vocale românești (punct, virgulă, paragraf nou, ghilimele etc.);
+ * - comandă vocală izolată de anulare („șterge ultima propoziție”, „șterge asta”);
+ * - curățare repetări (3+ apariții consecutive);
+ * - post-corecție majuscule pentru lista de termeni a utilizatorului.
+ */
+object RomanianTextProcessor {
+
+    private val VOICE_COMMANDS: List<Pair<String, String>> = listOf(
+        "paragraf nou" to "\n\n",
+        "rând nou" to "\n",
+        "rand nou" to "\n",
+        "linie nouă" to "\n",
+        "semnul întrebării" to "?",
+        "semnul intrebării" to "?",
+        "semn de întrebare" to "?",
+        "semn de intrebare" to "?",
+        "semnul exclamării" to "!",
+        "semn de exclamare" to "!",
+        "punct și virgulă" to ";",
+        "punct si virgula" to ";",
+        "două puncte" to ":",
+        "doua puncte" to ":",
+        "deschide ghilimele" to "„",
+        "închide ghilimele" to "”",
+        "deschide paranteză" to "(",
+        "închide paranteză" to ")",
+        "linie de dialog" to "—",
+        "linie de pauză" to "–",
+        "virgulă" to ",",
+        "virgula" to ",",
+        "punct" to ".",
+        "procent" to "%",
+        "slash" to "/",
+    )
+
+    private val UNDO_COMMANDS: Set<String> = setOf(
+        "șterge ultima propoziție",
+        "sterge ultima propozitie",
+        "șterge ultima frază",
+        "sterge ultima fraza",
+        "anulează ultima propoziție",
+        "anuleaza ultima propozitie",
+        "anulează ultima frază",
+        "anuleaza ultima fraza",
+        "șterge asta",
+        "sterge asta",
+    )
+
+    private val REPEAT_REGEX = Regex(
+        """\b([\p{L}\d]+(?:-[\p{L}\d]+)?)(?:[ ,;]+\1\b){2,}""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun normalizeDiacritics(input: String): String {
+        if (input.isEmpty()) return input
+        val nfc = Normalizer.normalize(input, Normalizer.Form.NFC)
+        return nfc
+            .replace('\u015F', '\u0219') // ş -> ș
+            .replace('\u0163', '\u021B') // ţ -> ț
+            .replace('\u015E', '\u0218') // Ş -> Ș
+            .replace('\u0162', '\u021A') // Ţ -> Ț
+    }
+
+    fun isUndoCommand(input: String): Boolean {
+        val cleaned = normalizeDiacritics(input)
+            .replace(Regex("""[\s.,;:!?…„”"'()]+"""), " ")
+            .trim()
+            .lowercase()
+        return cleaned in UNDO_COMMANDS
+    }
+
+    fun applyVoiceCommands(input: String): String {
+        var result = normalizeDiacritics(input)
+        for ((phrase, replacement) in VOICE_COMMANDS) {
+            val lowerPattern = Regex("""(?<![\p{L}\d])${Regex.escape(phrase)}(?![\p{L}\d])""")
+            result = lowerPattern.replace(result, replacement)
+            val capPhrase = phrase.replaceFirstChar { it.uppercaseChar() }
+            val startPattern = Regex("""(^|[.!?…]\s+)${Regex.escape(capPhrase)}(?![\p{L}\d])""")
+            result = startPattern.replace(result) { m -> m.groupValues[1] + replacement }
+        }
+        result = result.replace(Regex("""\s+([.,;:!?%)”])"""), "$1")
+        result = result.replace(Regex("""([„(])\s+"""), "$1")
+        result = result.replace(Regex("""[ \t]*\n[ \t]*"""), "\n")
+        return result.trim()
+    }
+
+    fun cleanRepetitions(input: String): String {
+        var current = input
+        var prev: String
+        do {
+            prev = current
+            current = REPEAT_REGEX.replace(current) { it.groupValues[1] }
+        } while (current != prev)
+        return current
+    }
+
+    fun applyCustomTerms(input: String, termsCsv: String): String {
+        if (input.isBlank() || termsCsv.isBlank()) return input
+        val terms = termsCsv.split(',', ';', '\n')
+            .map { it.trim().trimStart('!') }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .sortedByDescending { it.length }
+        var result = input
+        for (term in terms) {
+            val regex = Regex(
+                """(?<![\p{L}\d])${Regex.escape(term)}(?![\p{L}\d])""",
+                RegexOption.IGNORE_CASE,
+            )
+            result = regex.replace(result, Regex.escapeReplacement(term))
+        }
+        return result
+    }
+
+    fun processDictatedChunk(input: String, termsCsv: String = ""): String {
+        val step1 = normalizeDiacritics(input)
+        val step2 = applyCustomTerms(step1, termsCsv)
+        val step3 = applyVoiceCommands(step2)
+        return cleanRepetitions(step3)
+    }
+
+    /** Șterge ultima frază (de la ultimul . ! ? … până la final). */
+    fun removeLastSentence(text: String): String {
+        val trimmed = text.trimEnd()
+        if (trimmed.isEmpty()) return ""
+        val lastEnd = trimmed.dropLast(1).indexOfLast { it in ".!?…\n" }
+        return if (lastEnd < 0) "" else trimmed.substring(0, lastEnd + 1)
+    }
+}

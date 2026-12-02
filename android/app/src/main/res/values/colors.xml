@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta caldă Hallmark (aliniată cu D&TED Desktop și Pneuma Soft) -->
+    <color name="dted_bg">#F6F4EF</color>
+    <color name="dted_panel">#ECE8DF</color>
+    <color name="dted_paper">#FFFDF8</color>
+    <color name="dted_text">#2A2723</color>
+    <color name="dted_muted">#645D55</color>
+    <color name="dted_line">#D9D3C7</color>
+    <color name="dted_accent">#8A5A2B</color>
+    <color name="dted_danger">#B3261E</color>
+    <color name="dted_ok">#266D2A</color>
+    <color name="dted_on_accent">#FFFFFF</color>
+</resources>
