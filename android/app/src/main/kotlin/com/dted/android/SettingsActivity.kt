@@ -28,9 +28,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var modelStatusText: TextView
     private lateinit var modelProgress: ProgressBar
     private lateinit var btnModelEekRo: Button
-    private lateinit var btnModelBuzzRo: Button
-    private lateinit var btnModelParakeet: Button
-    private lateinit var btnModelTurbo: Button
     private lateinit var btnImportUsb: Button
     private lateinit var btnThemeSystem: Button
     private lateinit var btnThemeLight: Button
@@ -85,9 +82,6 @@ class SettingsActivity : AppCompatActivity() {
         modelStatusText = findViewById(R.id.settingsModelStatus)
         modelProgress = findViewById(R.id.settingsModelProgress)
         btnModelEekRo = findViewById(R.id.btnModelEekRo)
-        btnModelBuzzRo = findViewById(R.id.btnModelBuzzRo)
-        btnModelParakeet = findViewById(R.id.btnModelParakeet)
-        btnModelTurbo = findViewById(R.id.btnModelTurbo)
         btnImportUsb = findViewById(R.id.btnSettingsImportUsb)
 
         btnThemeSystem = findViewById(R.id.btnThemeSystem)
@@ -108,14 +102,11 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         btnModelEekRo.setOnClickListener { onModelAction(OfflineModelManager.WHISPER_TURBO_CPP_Q5) }
-        btnModelBuzzRo.setOnClickListener { onModelAction(OfflineModelManager.BUZZASR_ROMANIAN_Q5) }
-        btnModelParakeet.setOnClickListener { onModelAction(OfflineModelManager.PARAKEET_TDT_V3) }
-        btnModelTurbo.setOnClickListener { onModelAction(OfflineModelManager.WHISPER_TURBO) }
 
         btnImportUsb.setOnClickListener {
             Toast.makeText(
                 this,
-                "Selectează fișierele modelului: encoder*.onnx, decoder*.onnx, (joiner*.onnx), *tokens.txt",
+                "Selectează un fișier model GGML (.bin) salvat pe telefon sau USB.",
                 Toast.LENGTH_LONG,
             ).show()
             importModelFilesLauncher.launch(arrayOf("*/*"))
@@ -444,32 +435,21 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun refreshHardwareDiagnosticUi() {
         val tel = LocalWhisperEngine.SharedRecognizer.currentTelemetry(this)
-        val fb = if (tel.didFallbackToCpu) " · fallback CPU" else ""
         val ms = if (tel.lastDecodeMs > 0) " · ${tel.lastDecodeMs} ms" else ""
-        btnProvider.text = if (tel.requestedProvider == "nnapi") {
-            "Accelerare: NNAPI solicitat · Execuție: ${tel.confirmedExecution}$fb$ms"
-        } else {
-            "Accelerare: CPU (${tel.threads} fire · confirmat)$ms"
-        }
+        btnProvider.text = "Execuție: ${tel.confirmedExecution}$ms"
+        btnProvider.isEnabled = false
         txtHardwareDiagnostic.text = LocalWhisperEngine.SharedRecognizer.buildHardwareDiagnosticReport(this)
     }
 
     private fun refreshModelsUi() {
-        val requestedId = DtedPrefs.getActiveModelId(this)
-        val active = OfflineModelManager.findAnyInstalled(filesDir, requestedId)
-        modelStatusText.text = when {
-            active != null && active.spec.id != requestedId ->
-                "⚠ Activ prin fallback: ${active.spec.label} (solicitat: $requestedId nu este instalat)"
-            active != null ->
-                "✓ Activ acum: ${active.spec.label}"
-            else ->
-                "Niciun model descărcat încă. Recomandăm Whisper Turbo RO (563 MB)."
+        val active = OfflineModelManager.findAnyInstalled(filesDir, DtedPrefs.getActiveModelId(this))
+        modelStatusText.text = if (active != null) {
+            "✓ Activ acum: ${active.spec.label}"
+        } else {
+            "Niciun model descărcat încă. Apasă Descarcă pe Whisper Turbo Q5_0 (547 MB)."
         }
 
         updateModelButton(btnModelEekRo, OfflineModelManager.WHISPER_TURBO_CPP_Q5, active?.spec?.id)
-        updateModelButton(btnModelBuzzRo, OfflineModelManager.BUZZASR_ROMANIAN_Q5, active?.spec?.id)
-        updateModelButton(btnModelParakeet, OfflineModelManager.PARAKEET_TDT_V3, active?.spec?.id)
-        updateModelButton(btnModelTurbo, OfflineModelManager.WHISPER_TURBO, active?.spec?.id)
         if (::txtHardwareDiagnostic.isInitialized) {
             refreshHardwareDiagnosticUi()
         }
@@ -537,20 +517,12 @@ class SettingsActivity : AppCompatActivity() {
 
         ioExecutor.execute {
             try {
-                val names = uris.mapNotNull { queryFileName(it) }
-                val spec = when {
-                    names.any { it.contains("buzz", ignoreCase = true) && it.endsWith(".bin", ignoreCase = true) } ->
-                        OfflineModelManager.BUZZASR_ROMANIAN_Q5
-                    names.any { it.endsWith(".bin", ignoreCase = true) } ->
-                        OfflineModelManager.WHISPER_TURBO_CPP_Q5
-                    names.any { it.contains("joiner", ignoreCase = true) } -> OfflineModelManager.PARAKEET_TDT_V3
-                    else -> OfflineModelManager.WHISPER_TURBO
-                }
+                val spec = OfflineModelManager.WHISPER_TURBO_CPP_Q5
                 val targetDir = OfflineModelManager.modelDirectory(filesDir, spec)
                 targetDir.mkdirs()
                 for (uri in uris) {
                     val name = queryFileName(uri) ?: continue
-                    if (name.endsWith(".bin") || name.endsWith(".onnx") || name.endsWith("tokens.txt")) {
+                    if (name.endsWith(".bin", ignoreCase = true)) {
                         contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(File(targetDir, name)).use { out ->
                                 input.copyTo(out, bufferSize = 64 * 1024)
@@ -558,6 +530,7 @@ class SettingsActivity : AppCompatActivity() {
                         }
                     }
                 }
+                OfflineModelManager.cleanupLegacyModels(filesDir)
                 DtedPrefs.setActiveModelId(this, spec.id)
                 LocalWhisperEngine.SharedRecognizer.release()
                 val ok = OfflineModelManager.isModelReady(filesDir, spec)
@@ -592,9 +565,6 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun setButtonsEnabled(enabled: Boolean) {
         btnModelEekRo.isEnabled = enabled
-        btnModelBuzzRo.isEnabled = enabled
-        btnModelParakeet.isEnabled = enabled
-        btnModelTurbo.isEnabled = enabled
         btnImportUsb.isEnabled = enabled
     }
 }

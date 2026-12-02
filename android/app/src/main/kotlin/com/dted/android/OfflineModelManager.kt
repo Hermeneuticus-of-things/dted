@@ -4,16 +4,13 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Manager local de modele ASR ONNX pentru D&Ted Android (100% offline, ZERO Google).
- * Suportă atât NVIDIA Parakeet TDT v3 (nemo_transducer — ultra-rapid, 25 limbi europene incl. RO),
- * cât și modelele Whisper ONNX (Turbo / Base).
+ * Manager local pentru motorul unic D&Ted Android: `whisper.cpp` (ARM64 NEON + fp16 + dotprod,
+ * `beam_size=5`, context continuu `initial_prompt`), 100% offline și 0% Google.
  */
 object OfflineModelManager {
 
     enum class ModelKind {
         WHISPER_CPP_GGML,
-        NEMO_TRANSDUCER,
-        WHISPER,
     }
 
     data class ModelSpec(
@@ -21,7 +18,6 @@ object OfflineModelManager {
         val shortName: String,
         val label: String,
         val kind: ModelKind,
-        val archiveUrl: String,
         val sizeMb: Int,
         val requiredFiles: List<String>,
         val directFiles: Map<String, String> = emptyMap(),
@@ -32,7 +28,6 @@ object OfflineModelManager {
         shortName = "Whisper Turbo Q5 (beam=5)",
         label = "Whisper Turbo Q5_0 (whisper.cpp · beam=5, context continuu · 547 MB)",
         kind = ModelKind.WHISPER_CPP_GGML,
-        archiveUrl = "",
         sizeMb = 547,
         requiredFiles = listOf("ggml-large-v3-turbo-q5_0.bin"),
         directFiles = mapOf(
@@ -41,63 +36,38 @@ object OfflineModelManager {
         ),
     )
 
-    val BUZZASR_ROMANIAN_Q5 = ModelSpec(
-        id = "buzzasr-romanian-q5",
-        shortName = "BuzzASR Romanian Q5 (RO)",
-        label = "BuzzASR Romanian Q5_0 (fine-tuned RO EMNLP 2026 · beam=5 · 1031 MB)",
-        kind = ModelKind.WHISPER_CPP_GGML,
-        archiveUrl = "",
-        sizeMb = 1031,
-        requiredFiles = listOf("ggml-buzzasr-romanian-q5_0.bin"),
-        directFiles = mapOf(
-            "ggml-buzzasr-romanian-q5_0.bin" to
-                "https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v1/ggml-buzzasr-romanian-q5_0.bin",
-        ),
-    )
+    // Aliasuri compatibile cu testele și preferințele existente
+    val WHISPER_TURBO = WHISPER_TURBO_CPP_Q5
+    val WHISPER_RO_ONNX = WHISPER_TURBO_CPP_Q5
 
-    val WHISPER_TURBO = ModelSpec(
-        id = "whisper-turbo",
-        shortName = "Whisper Turbo ONNX",
-        label = "Whisper Turbo ONNX (sherpa-onnx · română strictă, 563 MB)",
-        kind = ModelKind.WHISPER,
-        archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
-        sizeMb = 563,
-        requiredFiles = listOf("turbo-encoder.int8.onnx", "turbo-decoder.int8.onnx", "turbo-tokens.txt"),
-    )
+    val ALL_MODELS: List<ModelSpec> = listOf(WHISPER_TURBO_CPP_Q5)
 
-    val PARAKEET_TDT_V3 = ModelSpec(
-        id = "parakeet-tdt-v3",
-        shortName = "Parakeet v3 Multi",
-        label = "Parakeet TDT v3 (ultra-rapid 7×, multi-limbă · 465 MB)",
-        kind = ModelKind.NEMO_TRANSDUCER,
-        archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
-        sizeMb = 465,
-        requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
-    )
-
-    // Alias compatibil cu testele anterioare
-    val WHISPER_RO_ONNX = WHISPER_TURBO
-
-    val ALL_MODELS: List<ModelSpec> = listOf(WHISPER_TURBO_CPP_Q5, BUZZASR_ROMANIAN_Q5, WHISPER_TURBO, PARAKEET_TDT_V3)
+    private val LEGACY_MODEL_DIRS = listOf("whisper-turbo", "parakeet-tdt-v3", "whisper-base", "sped-parakeet-ro", "buzzasr-romanian-q5")
 
     data class ResolvedModel(
         val spec: ModelSpec,
-        val encoderPath: String,
-        val decoderPath: String,
-        val joinerPath: String?,
-        val tokensPath: String,
+        val modelPath: String,
     )
 
-    fun modelDirectory(baseDir: File, spec: ModelSpec = WHISPER_TURBO): File =
+    fun modelDirectory(baseDir: File, spec: ModelSpec = WHISPER_TURBO_CPP_Q5): File =
         File(File(baseDir, "models"), spec.id)
 
-    fun isModelReady(baseDir: File, spec: ModelSpec = WHISPER_TURBO): Boolean =
+    fun isModelReady(baseDir: File, spec: ModelSpec = WHISPER_TURBO_CPP_Q5): Boolean =
         resolveModel(baseDir, spec) != null
 
     fun deleteModel(baseDir: File, spec: ModelSpec): Boolean =
         modelDirectory(baseDir, spec).deleteRecursively()
 
-    /** Caută modelul preferat (dacă e instalat) sau primul model local disponibil (preferând Parakeet → Turbo → Base). */
+    /** Curăță automat modelele vechi eliminate (ONNX / Parakeet / Whisper Base) ca să elibereze spațiul pe telefon. */
+    fun cleanupLegacyModels(baseDir: File) {
+        val modelsRoot = File(baseDir, "models")
+        if (!modelsRoot.isDirectory) return
+        for (legacy in LEGACY_MODEL_DIRS) {
+            val dir = File(modelsRoot, legacy)
+            if (dir.exists()) dir.deleteRecursively()
+        }
+    }
+
     fun findAnyInstalled(baseDir: File, preferredId: String? = null): ResolvedModel? {
         if (!preferredId.isNullOrBlank()) {
             val prefSpec = ALL_MODELS.firstOrNull { it.id == preferredId }
@@ -114,38 +84,10 @@ object OfflineModelManager {
     fun resolveModel(baseDir: File, spec: ModelSpec): ResolvedModel? {
         val dir = modelDirectory(baseDir, spec)
         if (!dir.isDirectory) return null
-        val files = dir.walkTopDown().filter { it.isFile && it.length() > 0L }.toList()
-        if (spec.kind == ModelKind.WHISPER_CPP_GGML) {
-            val bin = files.firstOrNull { it.name.endsWith(".bin") } ?: return null
-            return ResolvedModel(
-                spec = spec,
-                encoderPath = bin.absolutePath,
-                decoderPath = "",
-                joinerPath = null,
-                tokensPath = "",
-            )
-        }
-        val encoder = files.firstOrNull { it.name.contains("encoder") && it.name.endsWith(".int8.onnx") }
-            ?: files.firstOrNull { it.name.contains("encoder") && it.name.endsWith(".onnx") }
-            ?: return null
-        val decoder = files.firstOrNull { it.name.contains("decoder") && it.name.endsWith(".int8.onnx") }
-            ?: files.firstOrNull { it.name.contains("decoder") && it.name.endsWith(".onnx") }
-            ?: return null
-        val tokens = files.firstOrNull { it.name.endsWith("tokens.txt") } ?: return null
-        val joiner = if (spec.kind == ModelKind.NEMO_TRANSDUCER) {
-            files.firstOrNull { it.name.contains("joiner") && it.name.endsWith(".int8.onnx") }
-                ?: files.firstOrNull { it.name.contains("joiner") && it.name.endsWith(".onnx") }
-                ?: return null
-        } else {
-            null
-        }
-        return ResolvedModel(
-            spec = spec,
-            encoderPath = encoder.absolutePath,
-            decoderPath = decoder.absolutePath,
-            joinerPath = joiner?.absolutePath,
-            tokensPath = tokens.absolutePath,
-        )
+        val bin = dir.walkTopDown()
+            .filter { it.isFile && it.length() > 0L && it.name.endsWith(".bin", ignoreCase = true) }
+            .firstOrNull() ?: return null
+        return ResolvedModel(spec = spec, modelPath = bin.absolutePath)
     }
 
     fun sha256Hex(file: File): String {

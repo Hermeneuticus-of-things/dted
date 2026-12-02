@@ -1,5 +1,6 @@
 package com.dted.android
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,20 +58,24 @@ class OfflineEngineSupportTest {
     }
 
     @Test
-    fun parakeetTransducerModelRequiresJoinerAndPreferredSelectionWorks() {
-        val dir = createTempDirectory("dted-parakeet-test").toFile()
+    fun singleGgmlModelDetectedAndLegacyModelsCleanedUp() {
+        val dir = createTempDirectory("dted-ggml-test").toFile()
         try {
-            val pkDir = OfflineModelManager.modelDirectory(dir, OfflineModelManager.PARAKEET_TDT_V3)
-            pkDir.mkdirs()
-            File(pkDir, "encoder.int8.onnx").writeText("enc")
-            File(pkDir, "decoder.int8.onnx").writeText("dec")
-            File(pkDir, "tokens.txt").writeText("tok")
-            // Fără joiner -> nu e gata
-            assertFalse(OfflineModelManager.isModelReady(dir, OfflineModelManager.PARAKEET_TDT_V3))
-            File(pkDir, "joiner.int8.onnx").writeText("joi")
-            assertTrue(OfflineModelManager.isModelReady(dir, OfflineModelManager.PARAKEET_TDT_V3))
-            val resolved = OfflineModelManager.findAnyInstalled(dir, OfflineModelManager.PARAKEET_TDT_V3.id)
-            assertTrue(resolved != null && resolved.joinerPath != null)
+            assertEquals(1, OfflineModelManager.ALL_MODELS.size)
+            val modelDir = OfflineModelManager.modelDirectory(dir, OfflineModelManager.WHISPER_TURBO_CPP_Q5)
+            modelDir.mkdirs()
+            val bin = File(modelDir, "ggml-large-v3-turbo-q5_0.bin")
+            bin.writeText("ggml-data")
+            assertTrue(OfflineModelManager.isModelReady(dir, OfflineModelManager.WHISPER_TURBO_CPP_Q5))
+            val resolved = OfflineModelManager.findAnyInstalled(dir, OfflineModelManager.WHISPER_TURBO_CPP_Q5.id)
+            assertTrue(resolved != null && resolved.modelPath.endsWith(".bin"))
+
+            // Curățare automată a directoarelor vechi (ONNX / Parakeet / Whisper Base)
+            val legacyDir = File(File(dir, "models"), "whisper-base")
+            legacyDir.mkdirs()
+            File(legacyDir, "old.onnx").writeText("old")
+            OfflineModelManager.cleanupLegacyModels(dir)
+            assertFalse(legacyDir.exists())
         } finally {
             dir.deleteRecursively()
         }
