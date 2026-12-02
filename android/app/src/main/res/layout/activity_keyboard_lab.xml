@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/labScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dted_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/labRoot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="D&amp;Ted Keyboard Lab (QA)"
+                android:textColor="@color/dted_text"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/labClearAll"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:text="Golește tot"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/labActionLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Acțiune editor: -"
+            android:textColor="@color/dted_muted"
+            android:textSize="12sp" />
+
+        <!-- 1. Text simplu -->
+        <EditText
+            android:id="@+id/labSimpleText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="1. Text simplu"
+            android:inputType="text"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 2. Text multilinie -->
+        <EditText
+            android:id="@+id/labMultilineText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:gravity="top|start"
+            android:hint="2. Text multilinie (Enter)"
+            android:inputType="textMultiLine"
+            android:minHeight="56dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 3. E-mail -->
+        <EditText
+            android:id="@+id/labEmail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="3. E-mail (@ și . fără autocorect)"
+            android:inputType="textEmailAddress"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 4. Adresă web (URL + Go) -->
+        <EditText
+            android:id="@+id/labUrl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="4. Adresă web (/ + Go)"
+            android:imeOptions="actionGo"
+            android:inputType="textUri"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 5. Telefon (NumPad automat) -->
+        <EditText
+            android:id="@+id/labPhone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="5. Telefon (NumPad)"
+            android:inputType="phone"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 6. Cifre -->
+        <EditText
+            android:id="@+id/labNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="6. Cifre"
+            android:inputType="number"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 7. Parolă -->
+        <EditText
+            android:id="@+id/labPassword"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="7. Parolă (fără sugestii/memorare)"
+            android:inputType="textPassword"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 8. Căutare (Search) -->
+        <EditText
+            android:id="@+id/labSearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="8. Căutare (Search)"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 9. Formular multi-câmp (Next -> Done) -->
+        <EditText
+            android:id="@+id/labFormNext"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="9a. Formular (Next)"
+            android:imeOptions="actionNext"
+            android:inputType="text"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/labFormDone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="9b. Formular (Done)"
+            android:imeOptions="actionDone"
+            android:inputType="text"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+
+        <!-- 10. Mesaj (Send) -->
+        <EditText
+            android:id="@+id/labMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/bg_editor_paper"
+            android:hint="10. Mesaj (Send)"
+            android:imeOptions="actionSend"
+            android:inputType="text"
+            android:minHeight="42dp"
+            android:padding="8dp"
+            android:textColor="@color/dted_text"
+            android:textColorHint="@color/dted_muted"
+            android:textSize="14sp" />
+    </LinearLayout>
+</ScrollView>

@@ -145,4 +145,19 @@ class KeyboardStateTest {
         val enNext = LocalDictionary.predictNextWord("thank", KeyboardState.Language.EN)
         assertTrue(enNext.contains("you"))
     }
+
+    @Test
+    fun romanianDiacriticsUseStrictCommaBelowUnicodeCodepoints() {
+        val state = KeyboardState()
+        // Verificare strictă Unicode: Ș/ș = U+0218/U+0219, Ț/ț = U+021A/U+021B (NICIODATĂ sedilă U+015E/U+015F/U+0162/U+0163!)
+        assertEquals("\u0103", state.longPressVariants("a")[0]) // ă
+        assertEquals("\u00E2", state.longPressVariants("a")[1]) // â
+        assertEquals("\u00EE", state.longPressVariants("i")[0]) // î
+        assertEquals("\u0219", state.longPressVariants("s")[0]) // ș (comma below)
+        assertEquals("\u021B", state.longPressVariants("t")[0]) // ț (comma below)
+        assertEquals("\u0218", state.longPressVariants("S")[0]) // Ș (comma below)
+        assertEquals("\u021A", state.longPressVariants("T")[0]) // Ț (comma below)
+        assertFalse(state.longPressVariants("s")[0] == "\u015F")
+        assertFalse(state.longPressVariants("t")[0] == "\u0163")
+    }
 }
