@@ -150,7 +150,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Whisper Turbo Q5_0 (whisper.cpp · beam=5)"
+                        android:text="Whisper Turbo RO Q5_0 (Fine-tuned RO · beam=5)"
                         android:textColor="@color/dted_text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -158,7 +158,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Motor unic ARM64 NEON, decodare beam=5 + context continuu · 547 MB"
+                        android:text="Weight-uri optimizate pe română (6,3% WER), whisper.cpp ARM64 NEON · 547 MB"
                         android:textColor="@color/dted_muted"
                         android:textSize="11sp" />
                 </LinearLayout>

@@ -8,7 +8,7 @@
 100% local, fără internet, fără cont, fără cloud și fără servicii Google.
 
 [![Versiune Desktop](https://img.shields.io/github/v/release/Hermeneuticus-of-things/dted?label=desktop&color=2563eb)](https://github.com/Hermeneuticus-of-things/dted/releases/latest)
-[![Android APK](https://img.shields.io/badge/android-v0.6.43%20APK-3ddc84?logo=android&logoColor=white)](https://github.com/Hermeneuticus-of-things/dted/releases/tag/android-v0.6.43)
+[![Android APK](https://img.shields.io/badge/android-v0.6.44%20APK-3ddc84?logo=android&logoColor=white)](https://github.com/Hermeneuticus-of-things/dted/releases/tag/android-v0.6.44)
 [![Teste](https://img.shields.io/github/actions/workflow/status/Hermeneuticus-of-things/dted/ci.yml?label=CI&logo=github)](https://github.com/Hermeneuticus-of-things/dted/actions)
 ![Platforme](https://img.shields.io/badge/platforme-Windows%20%C2%B7%20Linux%20%C2%B7%20Android-0078d4)
 ![100% local](https://img.shields.io/badge/procesare-100%25%20local%C4%83-16a34a)
@@ -52,7 +52,7 @@ Necesită Python 3.10–3.12 (`venv`) și `libportaudio2` / `portaudio`. Pentru 
 
 | Vrei… | Link direct | Ce primești |
 |---|---|---|
-| **Tastatură + dictare offline (0% Google)** | **[⬇️ D&Ted Android APK (`android-v0.6.43`)](https://github.com/Hermeneuticus-of-things/dted/releases/tag/android-v0.6.43)** | tastatură nativă completă în română + dictare locală ONNX (`Whisper Turbo RO`, `Parakeet TDT v3` sau `Whisper Base`) |
+| **Tastatură + dictare offline (0% Google)** | **[⬇️ D&Ted Android APK (`android-v0.6.44`)](https://github.com/Hermeneuticus-of-things/dted/releases/tag/android-v0.6.44)** | tastatură nativă completă în română + dictare locală ONNX (`Whisper Turbo RO`, `Parakeet TDT v3` sau `Whisper Base`) |
 
 1. Instalezi fișierul `DTED-Android-<versiune>.apk` din [Releases](https://github.com/Hermeneuticus-of-things/dted/releases).
 2. Deschizi **D&Ted → Setări**, descarci (sau imporți prin USB) un model local (recomandat: **Whisper Turbo RO**, 563 MB).
@@ -164,7 +164,7 @@ Tu dictezi, tastezi și decizi ce rămâne în document; aplicația îți oferă
 - **Mod Toggle (apasă o dată / oprești o dată) + fallback „Copiat — apasă Ctrl+V”** — nu mai trebuie să ții tasta apăsată la texte lungi, iar pe ferestre cu drepturi de Administrator textul rămâne în siguranță în clipboard.
 - **Infrastructură pregătită pentru semnare digitală** ([`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md)) și **fundație pentru motorul local Android**.
 
-### 📱 Noutăți D&Ted Android (`android-v0.6.43`)
+### 📱 Noutăți D&Ted Android (`android-v0.6.44`)
 
 - **Dicționar românesc complet offline (172.716 cuvinte)** din LibreOffice Hunspell `ro_RO` (NFC, zero cedile), izolare strictă pe limbă și protecție pentru perechile minime contextuale și nume proprii.
 - **Tastatură matură și configurabilă**: diacritice prin apăsare lungă + glisare pe `A`/`I`/`S`/`T`, 5 preseturi ergonomice, 3 canale independente de feedback (haptic, vizual, sonor), anulare autocorectare (`↩ original`), Glide Typing (`Top-1: 96,6%`, `Top-3: 100%`) și `Keyboard Lab` pentru validare automată pe telefon real.
@@ -240,10 +240,10 @@ Documentație și rapoarte de audit: [`docs/MODELE_ROMANA.md`](docs/MODELE_ROMAN
 
 <div align="center">
 
-**[⬇️ Desktop (Windows / Linux)](https://github.com/Hermeneuticus-of-things/dted/releases/latest)** · **[📱 Android APK](https://github.com/Hermeneuticus-of-things/dted/releases/tag/android-v0.6.43)** · **[🐞 Raportează o problemă](https://github.com/Hermeneuticus-of-things/dted/issues)**
+**[⬇️ Desktop (Windows / Linux)](https://github.com/Hermeneuticus-of-things/dted/releases/latest)** · **[📱 Android APK](https://github.com/Hermeneuticus-of-things/dted/releases/tag/android-v0.6.44)** · **[🐞 Raportează o problemă](https://github.com/Hermeneuticus-of-things/dted/issues)**
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;Ted v0.6.20 (Desktop) · D&amp;Ted Android v0.6.43 · faster-whisper / CTranslate2 · sherpa-onnx · PySide6 · Kotlin</sub>
+<sub>D&amp;Ted v0.6.20 (Desktop) · D&amp;Ted Android v0.6.44 · faster-whisper / CTranslate2 · sherpa-onnx · PySide6 · Kotlin</sub>
 
 </div>
