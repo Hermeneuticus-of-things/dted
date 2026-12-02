@@ -1,4 +1,4 @@
-"""Modul serviciu: D&TED folosit de alte programe (de exemplu Scribner), fără fereastră.
+"""Modul serviciu: D&Ted folosit de alte programe (de exemplu Scribner), fără fereastră.
 
 Pornire: ``python -m dictare_transcriere_romana --serviciu`` (sau ``dted.exe --serviciu``).
 
@@ -48,7 +48,7 @@ class Serviciu:
         self._scrie_brut = scrie
         self._scriere = threading.Lock()
         self._motor_fabrica = motor_fabrica or _motor_implicit
-        self._model = None  # None = preferința din setările D&TED (implicit „auto”: eek, dacă e instalat)
+        self._model = None  # None = preferința din setările D&Ted (implicit „auto”: eek, dacă e instalat)
         self._microfon_fabrica = microfon_fabrica or _microfon_implicit
         self._motor = None
         self._creare_motor = threading.Lock()  # un singur model, chiar cu două cereri simultane

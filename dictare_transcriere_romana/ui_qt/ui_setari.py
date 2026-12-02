@@ -842,7 +842,7 @@ class FereastraSetari(QDialog):
             self.var_blocare = "nimic"
         optiuni = (
             ("nimic", "Fără blocare — lasă calculatorul așa cum e"),
-            ("program", "Blochează doar D&TED (regulă de firewall doar pe acest program)"),
+            ("program", "Blochează doar D&Ted (regulă de firewall doar pe acest program)"),
             ("tot", "Blochează tot calculatorul (internet + USB + Bluetooth)"),
         )
         self._casute_blocare: list[tuple[str, QCheckBox]] = []

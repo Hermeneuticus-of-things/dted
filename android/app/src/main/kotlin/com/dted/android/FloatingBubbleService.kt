@@ -22,7 +22,7 @@ import androidx.core.app.NotificationCompat
 import kotlin.math.abs
 
 /**
- * Bulă flotantă D&TED: rămâne deasupra oricărei aplicații.
+ * Bulă flotantă D&Ted: rămâne deasupra oricărei aplicații.
  * Atinge bula pentru a dicta în română direct în aplicația deschisă.
  */
 class FloatingBubbleService : Service() {
@@ -50,8 +50,8 @@ class FloatingBubbleService : Service() {
                     val typed = DtedAccessibilityService.instance?.commitText(cleaned) == true
                     if (!typed) {
                         val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("D&TED", cleaned))
-                        Toast.makeText(this, "Copiat în clipboard (activează Accesibilitate D&TED)", Toast.LENGTH_SHORT).show()
+                        cm.setPrimaryClip(ClipData.newPlainText("D&Ted", cleaned))
+                        Toast.makeText(this, "Copiat în clipboard (activează Accesibilitate D&Ted)", Toast.LENGTH_SHORT).show()
                     }
                 }
             },

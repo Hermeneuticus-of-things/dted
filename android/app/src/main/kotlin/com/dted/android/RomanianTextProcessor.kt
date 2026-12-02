@@ -3,7 +3,7 @@ package com.dted.android
 import java.text.Normalizer
 
 /**
- * Procesare de text în limba română (paritate cu D&TED Desktop):
+ * Procesare de text în limba română (paritate cu D&Ted Desktop):
  * - normalizare diacritice (ş/ţ -> ș/ț, NFC);
  * - comenzi vocale românești (punct, virgulă, paragraf nou, ghilimele etc.);
  * - comandă vocală izolată de anulare („șterge ultima propoziție”, „șterge asta”);

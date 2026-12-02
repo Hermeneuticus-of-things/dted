@@ -1184,7 +1184,7 @@ class Aplicatie(QMainWindow):
             nivel = blocare.NIVEL_VERDE
         texte = {
             blocare.NIVEL_VERDE: ("🟢 Internet pornit", "nimic blocat"),
-            blocare.NIVEL_PORTOCALIU: ("🟠 Program izolat", "doar D&TED e oprit de la internet"),
+            blocare.NIVEL_PORTOCALIU: ("🟠 Program izolat", "doar D&Ted e oprit de la internet"),
             blocare.NIVEL_ROSU: ("🔴 Totul tăiat", "internet + USB + Bluetooth + Wi-Fi blocate"),
         }
         text, descriere = texte.get(nivel, texte[blocare.NIVEL_VERDE])
@@ -2178,7 +2178,7 @@ def ruleaza(optiuni=None) -> int:
         anunta(
             None,
             "Programul este deja deschis",
-            "D&TED rulează deja. Folosește fereastra existentă.",
+            "D&Ted rulează deja. Folosește fereastra existentă.",
         )
         return 1
     _MEMORIE_INSTANTA = garda

@@ -3,7 +3,7 @@ package com.dted.android
 import android.text.InputType
 
 /**
- * Stare pură (fără dependențe Android UI) pentru tastatura D&TED IME.
+ * Stare pură (fără dependențe Android UI) pentru tastatura D&Ted IME.
  * Testabilă direct cu JUnit pe JVM.
  */
 class KeyboardState {
@@ -11,8 +11,8 @@ class KeyboardState {
     enum class Mode { LETTERS, SYMBOLS }
     enum class ShiftState { OFF, ONCE, CAPS_LOCK }
     enum class Language(val code: String, val spaceLabel: String) {
-        RO("ro", "Română · D&TED"),
-        EN("en", "English · D&TED"),
+        RO("ro", "Română · D&Ted"),
+        EN("en", "English · D&Ted"),
     }
 
     var mode: Mode = Mode.LETTERS

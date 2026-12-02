@@ -531,7 +531,7 @@ class MotorWhisper:
             raise EroareMotor(
                 "Modelul de transcriere lipsește.",
                 ce_fac=(
-                    "Pornește din nou programul D&TED cu internetul deschis (sau rulează "
+                    "Pornește din nou programul D&Ted cu internetul deschis (sau rulează "
                     "din nou instalarea), ca să fie descărcat modelul."
                 ),
             )

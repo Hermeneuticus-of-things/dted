@@ -749,7 +749,7 @@ def valideaza_instalarea() -> list[str]:
 
 def nume_pentru_utilizator() -> str:
     """Numele programului de scris, așa cum îl vede utilizatorul."""
-    return "LibreOffice (programul de scris folosit de D&TED)"
+    return "LibreOffice (programul de scris folosit de D&Ted)"
 
 
 def _foloseste_si_sistemul() -> bool:

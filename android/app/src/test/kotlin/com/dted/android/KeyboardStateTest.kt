@@ -89,6 +89,6 @@ class KeyboardStateTest {
         assertTrue(state.shouldShowDiacriticsRow())
         assertEquals(KeyboardState.Language.EN, state.toggleLanguage())
         assertFalse(state.shouldShowDiacriticsRow())
-        assertEquals("English · D&TED", state.language.spaceLabel)
+        assertEquals("English · D&Ted", state.language.spaceLabel)
     }
 }

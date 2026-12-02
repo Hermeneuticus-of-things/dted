@@ -16,13 +16,14 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
+import kotlin.math.sqrt
 
 /**
- * Motor de dictare 100% LOCAL, ZERO-GOOGLE pentru D&TED Android.
+ * Motor de dictare 100% LOCAL, ZERO-GOOGLE pentru D&Ted Android.
  *
- * Suportă atât NVIDIA Parakeet TDT v3 (nemo_transducer — ultra-rapid pe ARM64, fără limită de 30 s),
- * cât și Whisper Turbo / Base ONNX (limba română forțată ``ro`` cu chunking automat ≤ 25 s).
- * Nu folosește Google Play Services, nu folosește SpeechRecognizer, nu trimite date pe internet.
+ * Transcrie CONTINUU la fiecare pauză de vorbire (~1,1 s de liniște sau la 12 s de vorbire
+ * neîntreruptă), astfel încât textul apare DIRECT în SMS / WhatsApp / Telegram / Note pe măsură
+ * ce vorbești — fără să fie nevoie să oprești microfonul după fiecare propoziție.
  */
 class LocalWhisperEngine(
     private val context: Context,
@@ -34,7 +35,7 @@ class LocalWhisperEngine(
 ) : SpeechBackend {
 
     override val id: String = "dted-local-onnx"
-    override val displayName: String = "D&TED Local ONNX (0% Google)"
+    override val displayName: String = "D&Ted Local ONNX (0% Google)"
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
@@ -60,7 +61,7 @@ class LocalWhisperEngine(
         if (isListening) return
         val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, DtedPrefs.getActiveModelId(context))
         if (resolved == null) {
-            postStatus("Descarcă mai întâi un model local din Setări D&TED.")
+            postStatus("Descarcă mai întâi un model local din Setări D&Ted.")
             return
         }
         isListening = true
@@ -70,6 +71,14 @@ class LocalWhisperEngine(
         mainHandler.removeCallbacks(timerTick)
         mainHandler.post(timerTick)
         synchronized(pcmBuffer) { pcmBuffer.reset() }
+
+        // Preîncărcăm modelul în fundal imediat ce pornește microfonul (zero latență la prima frază)
+        executor.execute {
+            try {
+                SharedRecognizer.getOrLoad(context)
+            } catch (_: Exception) {
+            }
+        }
 
         recordThread = Thread({ captureLoop() }, "dted-mic-16k").apply {
             isDaemon = true
@@ -93,22 +102,26 @@ class LocalWhisperEngine(
             pcmBuffer.reset()
             copy
         }
-        if (rawBytes.size < 3200) { // < 0.1 s
+        if (rawBytes.size >= 4800) { // >= 0.15 s
+            enqueueDecode(rawBytes, isFinalFlush = true)
+        } else {
             postStatus("Pregătit (100% offline)")
-            return
         }
+    }
 
-        postStatus("Transcriu local pe telefon…")
+    private fun enqueueDecode(rawBytes: ByteArray, isFinalFlush: Boolean) {
+        if (isFinalFlush) {
+            postStatus("Transcriu local pe telefon…")
+        }
         executor.execute {
             try {
                 val samples = pcm16ToFloat(rawBytes)
                 val (normalized, hasSpeech) = AudioSignalGuard.normalizeForWhisper(samples)
                 if (!hasSpeech) {
-                    postStatus("Liniște — nimic de transcris.")
+                    if (isFinalFlush) postStatus("Pregătit (100% offline)")
                     return@execute
                 }
                 val (recognizer, spec) = SharedRecognizer.getOrLoad(context)
-                // Parakeet TDT v3 suportă segmente lungi direct; Whisper ONNX cere ≤ 25 s per apel.
                 val chunks = if (spec.kind == OfflineModelManager.ModelKind.WHISPER) {
                     splitIntoWhisperChunks(normalized, AudioSignalGuard.SAMPLE_RATE)
                 } else {
@@ -131,7 +144,11 @@ class LocalWhisperEngine(
                 if (text.isNotEmpty()) {
                     mainHandler.post { onFinal(text) }
                 }
-                postStatus("Pregătit (${spec.shortName}, 100% offline)")
+                if (isFinalFlush || !isListening) {
+                    postStatus("Pregătit (${spec.shortName}, 100% offline)")
+                } else {
+                    postStatus("● Ascult local (${spec.shortName})…")
+                }
             } catch (e: Exception) {
                 postStatus("Eroare motor local: ${e.message ?: "necunoscută"}")
             }
@@ -173,18 +190,52 @@ class LocalWhisperEngine(
             return
         }
 
-        val chunk = ByteArray(2048)
+        // Bloc de 3200 bytes = 1600 eșantioane = 100 ms la 16 kHz mono 16-bit
+        val chunk = ByteArray(3200)
+        var speechDetectedInSegment = false
+        var silenceChunks = 0
+        var segmentChunks = 0
+
         try {
             recorder.startRecording()
             while (isListening) {
                 val read = recorder.read(chunk, 0, chunk.size)
-                if (read > 0) {
-                    synchronized(pcmBuffer) {
-                        // Limită de siguranță 180 s (3 minute, ~5.7 MB)
-                        if (pcmBuffer.size() < AudioSignalGuard.SAMPLE_RATE * 2 * 180) {
-                            pcmBuffer.write(chunk, 0, read)
-                        }
+                if (read <= 0) continue
+
+                val rms = computePcm16Rms(chunk, read)
+                val isVoice = rms >= 0.010f
+                if (isVoice) {
+                    speechDetectedInSegment = true
+                    silenceChunks = 0
+                } else if (speechDetectedInSegment) {
+                    silenceChunks++
+                }
+
+                var toFlush: ByteArray? = null
+                synchronized(pcmBuffer) {
+                    if (speechDetectedInSegment || pcmBuffer.size() < 9600) {
+                        pcmBuffer.write(chunk, 0, read)
+                        if (speechDetectedInSegment) segmentChunks++
+                    } else {
+                        // Păstrăm doar ultimele 300 ms înainte să înceapă vorbirea
+                        pcmBuffer.reset()
+                        pcmBuffer.write(chunk, 0, read)
                     }
+
+                    // Auto-flush frază la ~1.1 s de pauză după voce (sau la 12 s de vorbire continuă)
+                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 6 && silenceChunks >= 11
+                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 120
+                    if (shouldFlushOnPause || shouldFlushOnLength) {
+                        toFlush = pcmBuffer.toByteArray()
+                        pcmBuffer.reset()
+                        speechDetectedInSegment = false
+                        silenceChunks = 0
+                        segmentChunks = 0
+                    }
+                }
+
+                toFlush?.let { segment ->
+                    enqueueDecode(segment, isFinalFlush = false)
                 }
             }
         } catch (_: Exception) {
@@ -197,6 +248,18 @@ class LocalWhisperEngine(
         }
     }
 
+    private fun computePcm16Rms(bytes: ByteArray, length: Int): Float {
+        val count = length / 2
+        if (count <= 0) return 0f
+        val bb = ByteBuffer.wrap(bytes, 0, count * 2).order(ByteOrder.LITTLE_ENDIAN)
+        var sumSq = 0.0
+        for (i in 0 until count) {
+            val v = bb.short / 32768.0
+            sumSq += v * v
+        }
+        return sqrt(sumSq / count).toFloat()
+    }
+
     private fun pcm16ToFloat(bytes: ByteArray): FloatArray {
         val count = bytes.size / 2
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -206,7 +269,7 @@ class LocalWhisperEngine(
     private fun postStatus(msg: String) = mainHandler.post { onStatus(msg) }
     private fun postState(active: Boolean) = mainHandler.post { onStateChanged(active) }
 
-    /** Păstrează modelul încărcat în RAM între aplicație și tastatura D&TED (zero reîncărcare). */
+    /** Păstrează modelul încărcat în RAM între aplicație și tastatura D&Ted (zero reîncărcare). */
     object SharedRecognizer {
         @Volatile
         private var cached: OfflineRecognizer? = null

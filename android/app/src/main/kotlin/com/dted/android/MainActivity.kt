@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             val text = editor.text.toString()
             if (text.isNotBlank()) {
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("D&TED", text))
+                cm.setPrimaryClip(ClipData.newPlainText("D&Ted", text))
                 Toast.makeText(this, "Text copiat.", Toast.LENGTH_SHORT).show()
             }
         }
@@ -138,7 +138,7 @@ class MainActivity : AppCompatActivity() {
             if (text.isNotBlank()) {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "D&TED — Dictare")
+                    putExtra(Intent.EXTRA_SUBJECT, "D&Ted — Dictare")
                     putExtra(Intent.EXTRA_TEXT, text)
                 }
                 startActivity(Intent.createChooser(share, "Trimite sau salvează textul"))
@@ -208,7 +208,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Permite afișarea peste alte aplicații pentru D&TED.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Permite afișarea peste alte aplicații pentru D&Ted.", Toast.LENGTH_LONG).show()
             startActivity(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
             )

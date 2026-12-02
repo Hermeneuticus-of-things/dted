@@ -213,7 +213,7 @@ def salveaza_document(parinte, stare: Stare, fel: str = "docx", radacina_aleasa:
             text,
             destinatie,
             titlu=marca,
-            subtitlu="Transcriere făcută cu programul „Dictate & Transcription Express Digital (D&TED)”.",
+            subtitlu="Transcriere făcută cu programul „Dictate & Transcription Express Digital (D&Ted)”.",
             segmente=stare.segmente,
             secunde=stare.durata_audio,
         )

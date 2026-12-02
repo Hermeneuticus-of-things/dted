@@ -474,7 +474,7 @@ def instructiuni_de_copiat(stare: StareDrivere) -> str:
     """Instrucțiunile pe care utilizatorul le poate copia și lipi altundeva."""
     linii = [
         "Cum se rezolvă driverele care lipsesc pentru programul",
-        "„Dictate & Transcription Express Digital (D&TED)” – dictare și transcriere în limba română:",
+        "„Dictate & Transcription Express Digital (D&Ted)” – dictare și transcriere în limba română:",
         "",
     ]
     for lipsa in stare.lipsuri:

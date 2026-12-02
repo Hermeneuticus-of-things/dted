@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 
 /**
- * Preferințe centralizate D&TED Android (temă, model local activ, comportament tastatură).
+ * Preferințe centralizate D&Ted Android (temă, model local activ, comportament tastatură).
  */
 object DtedPrefs {
 

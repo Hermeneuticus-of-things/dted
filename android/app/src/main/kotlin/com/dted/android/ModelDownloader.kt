@@ -11,7 +11,7 @@ import java.net.URL
 /**
  * Descarcă o singură dată modelul Whisper ONNX oficial (k2-fsa/sherpa-onnx)
  * direct pe telefon și extrage doar fișierele int8 necesare (encoder, decoder, tokens).
- * După descărcare, D&TED funcționează 100% offline, fără internet și fără Google.
+ * După descărcare, D&Ted funcționează 100% offline, fără internet și fără Google.
  */
 object ModelDownloader {
 

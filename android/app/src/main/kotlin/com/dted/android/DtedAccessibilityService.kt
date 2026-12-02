@@ -6,7 +6,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Serviciu de accesibilitate D&TED: scrie textul dictat direct în câmpul
+ * Serviciu de accesibilitate D&Ted: scrie textul dictat direct în câmpul
  * de text activ din orice aplicație (WhatsApp, Gmail, Docs, browser etc.).
  * Nu scrie NICIODATĂ în câmpuri de parolă sau PIN (node.isPassword).
  */

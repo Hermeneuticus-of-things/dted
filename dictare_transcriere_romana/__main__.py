@@ -12,7 +12,7 @@ Aici se hotărăște ce face programul când este pornit:
   interfață, pentru cine vrea să folosească programul din linia de comandă;
 * cu ``--serviciu`` programul lucrează pentru alt program (de exemplu Scribner): primește
   comenzi și trimite textul prin intrarea și ieșirea standard, câte un JSON pe linie
-  (vezi ``serviciu.py``); merge și când fereastra D&TED este deja deschisă;
+  (vezi ``serviciu.py``); merge și când fereastra D&Ted este deja deschisă;
 * cu ``--dezinstaleaza`` se scoate programul de pe calculator, cu întrebare în
   fereastra programului.
 
@@ -68,7 +68,7 @@ def _argumente(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="dictare_transcriere_romana",
         description=(
-            "Dictate & Transcription Express Digital (D&TED) — scrie text din vocea ta sau dintr-un "
+            "Dictate & Transcription Express Digital (D&Ted) — scrie text din vocea ta sau dintr-un "
             "fișier audio. Totul se face pe calculatorul tău, fără internet."
         ),
     )
@@ -199,7 +199,7 @@ def _transcrie(argumente: argparse.Namespace) -> int:
         rezultat.text,
         destinatie,
         titlu=marca,
-        subtitlu="Transcriere făcută cu programul „Dictate & Transcription Express Digital (D&TED)”.",
+        subtitlu="Transcriere făcută cu programul „Dictate & Transcription Express Digital (D&Ted)”.",
         segmente=rezultat.segmente,
         secunde=rezultat.secunde_audio,
     )

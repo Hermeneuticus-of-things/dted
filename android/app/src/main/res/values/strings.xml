@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">D&amp;TED</string>
+    <string name="app_name">D&amp;Ted</string>
     <string name="app_subtitle" formatted="false">Tastatură și dictare română · 100% local, 0% Google</string>
-    <string name="ime_label">Tastatură D&amp;TED (Română local)</string>
+    <string name="ime_label">Tastatură D&amp;Ted (Română local)</string>
     <string name="btn_dictate">● Dictează local</string>
     <string name="btn_stop">■ Oprește</string>
     <string name="btn_copy">Copiază</string>
@@ -16,11 +16,11 @@
     <string name="btn_dl_base">Descarcă Base (207 MB)</string>
     <string name="btn_dl_turbo">Descarcă Turbo (563 MB)</string>
     <string name="btn_import_usb">Importă model USB/local</string>
-    <string name="editor_hint">Dictează sau tastează aici în română. Poți folosi și tastatura D&amp;TED direct în Telegram, WhatsApp, SMS sau Note.</string>
-    <string name="status_ready">Pregătit (D&amp;TED Whisper local, 100% offline)</string>
+    <string name="editor_hint">Dictează sau tastează aici în română. Poți folosi și tastatura D&amp;Ted direct în Telegram, WhatsApp, SMS sau Note.</string>
+    <string name="status_ready">Pregătit (D&amp;Ted Whisper local, 100% offline)</string>
     <string name="status_listening">Ascult local… vorbește liber în română</string>
-    <string name="accessibility_service_label">D&amp;TED — Dictare în orice aplicație</string>
-    <string name="accessibility_service_description">Permite D&amp;TED să scrie textul dictat în română direct în câmpul de text activ din orice aplicație. Nu scrie niciodată în câmpuri de parolă sau PIN.</string>
-    <string name="bubble_notification_title">D&amp;TED — Bulă activă (local)</string>
+    <string name="accessibility_service_label">D&amp;Ted — Dictare în orice aplicație</string>
+    <string name="accessibility_service_description">Permite D&amp;Ted să scrie textul dictat în română direct în câmpul de text activ din orice aplicație. Nu scrie niciodată în câmpuri de parolă sau PIN.</string>
+    <string name="bubble_notification_title">D&amp;Ted — Bulă activă (local)</string>
     <string name="bubble_notification_text">Atinge bula flotantă pentru a dicta local în română.</string>
 </resources>

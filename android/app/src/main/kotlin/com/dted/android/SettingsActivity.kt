@@ -118,12 +118,6 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.setCompactOnDictate(this, checked)
         }
 
-        val chkReview = findViewById<CheckBox>(R.id.chkReviewMode)
-        chkReview.isChecked = DtedPrefs.isReviewMode(this)
-        chkReview.setOnCheckedChangeListener { _, checked ->
-            DtedPrefs.setReviewMode(this, checked)
-        }
-
         val chkHaptic = findViewById<CheckBox>(R.id.chkHaptic)
         chkHaptic.isChecked = DtedPrefs.isHapticEnabled(this)
         chkHaptic.setOnCheckedChangeListener { _, checked ->

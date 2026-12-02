@@ -180,7 +180,7 @@ def descarca(
     destinatie = Path(destinatie)
     destinatie.parent.mkdir(parents=True, exist_ok=True)
     try:
-        cerere = urllib.request.Request(url, headers={"User-Agent": "D&TED-Updater/1.0"})
+        cerere = urllib.request.Request(url, headers={"User-Agent": "D&Ted-Updater/1.0"})
         with urllib.request.urlopen(cerere, timeout=120) as raspuns:
             total = int(raspuns.headers.get("Content-Length", 0))
             primiti = 0

@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 /**
  * Filtru audio anti-halucinație și normalizare de vârf la 16 kHz mono
- * (paritate directă cu ``motor.py`` din D&TED Desktop), pregătit pentru
+ * (paritate directă cu ``motor.py`` din D&Ted Desktop), pregătit pentru
  * motorul local independent ONNX / Whisper pe Android.
  */
 object AudioSignalGuard {

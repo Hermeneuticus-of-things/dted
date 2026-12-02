@@ -295,7 +295,7 @@ def injecteaza_text_activ(text: str, pauza_restaurare: float = 0.14) -> bool:
 
 
 def curata_text_global(fragment: str, termeni: str = "") -> str:
-    """Aplică întregul lanț românesc D&TED pe un fragment dictat global."""
+    """Aplică întregul lanț românesc D&Ted pe un fragment dictat global."""
     fragment = (fragment or "").strip()
     if not fragment:
         return ""
@@ -315,7 +315,7 @@ def transcrie_si_injecteaza_cu_stare(
     termeni: str = "",
     injecteaza: Callable[[str], RezultatInjectare] = injecteaza_text_cu_stare,
 ) -> tuple[str, RezultatInjectare]:
-    """Transcrie ``audio`` cu motorul local D&TED, curăță textul și îl injectează."""
+    """Transcrie ``audio`` cu motorul local D&Ted, curăță textul și îl injectează."""
     rezultat = motor_whisper.transcrie(
         audio,
         limba=limba or "ro",

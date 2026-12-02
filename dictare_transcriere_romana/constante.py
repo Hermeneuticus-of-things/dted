@@ -18,14 +18,14 @@ NUME_FOLDER = NUME_APLICATIE          # folderul programului, în LOCALAPPDATA (
 # Numele afișat (doar în interfață). Ierarhie: numele englezesc complet,
 # forma scurtă, apoi subtitlul românesc, mai mic, dedesubt.
 NUME_AFISAT = "Dictate & Transcription Express Digital"
-NUME_SCURT = "D&TED"
+NUME_SCURT = "D&Ted"
 SUBTITLU_RO = "Dictare și transcriere în limba română"
 TITLU_FEREASTRA = f"{NUME_AFISAT} ({NUME_SCURT})"
 #: Numele scurtăturilor (Desktop, meniul Start) și al executabilului (fără „&” în fișier).
 NUME_SCURTATURA = f"{NUME_SCURT} – {NUME_AFISAT}"
 NUME_EXE = "DTED"
 NUME_PACHET = "dictare_transcriere_romana"  # numele tehnic (fără diacritice)
-NUME_PUBLICATOR = "D&TED"
+NUME_PUBLICATOR = "D&Ted"
 VERSIUNE = "0.6.20"
 VERSIUNE_COMPLETA = f"{VERSIUNE}-beta (2026-12)"
 

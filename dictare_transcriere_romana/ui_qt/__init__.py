@@ -1,4 +1,4 @@
-"""Interfața PySide6 pentru Dictate & Transcription Express Digital (D&TED).
+"""Interfața PySide6 pentru Dictate & Transcription Express Digital (D&Ted).
 
 Inlocuieste fisierele ui_*.py (Tkinter) una cate una, fara a schimba logica.
 Fisierele aici sunt: comun.py, principal.py, dictare.py, transcriere.py,

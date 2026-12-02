@@ -327,7 +327,7 @@
                 android:layout_weight="4.5"
                 android:background="@drawable/bg_key_normal"
                 android:gravity="center"
-                android:text="Română · D&amp;TED"
+                android:text="Română · D&amp;Ted"
                 android:textColor="@color/dted_muted"
                 android:textSize="13sp" />
 
