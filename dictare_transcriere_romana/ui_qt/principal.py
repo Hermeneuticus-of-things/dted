@@ -2109,8 +2109,26 @@ class Aplicatie(QMainWindow):
         return True
 
 
+_MEMORIE_INSTANTA = None
+
+
+def achizitioneaza_instanta_unica(cheie: str = "DTED_SingleInstance_SharedMem_v1"):
+    """Gardă cross-platform de instanță unică (Windows + Linux) prin ``QSharedMemory``."""
+    from PySide6.QtCore import QSharedMemory
+
+    mem = QSharedMemory(cheie)
+    if mem.create(1):
+        return mem
+    if mem.attach():
+        mem.detach()
+        if mem.create(1):
+            return mem
+    return None
+
+
 def ruleaza(optiuni=None) -> int:
     """Pornește programul: fereastra principală, apoi curățenie la închidere."""
+    global _MEMORIE_INSTANTA
     # Pe Windows, un identificator propriu face ca bara de activități să arate iconița
     # programului, nu pe cea a lui Python (contează mai ales la pornirea cu pythonw.exe).
     # Trebuie setat înainte să apară vreo fereastră; e același ca în instalator\setup.iss.
@@ -2123,6 +2141,15 @@ def ruleaza(optiuni=None) -> int:
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
+    garda = achizitioneaza_instanta_unica()
+    if garda is None:
+        anunta(
+            None,
+            "Programul este deja deschis",
+            "D&TED rulează deja. Folosește fereastra existentă.",
+        )
+        return 1
+    _MEMORIE_INSTANTA = garda
     app.setApplicationName(NUME_AFISAT)
     # Iconița pentru toate ferestrele programului (și dialogurile), nu doar pentru cea principală.
     ico = Path(__file__).parent.parent / "iconita_dictare.ico"
@@ -2130,4 +2157,11 @@ def ruleaza(optiuni=None) -> int:
         app.setWindowIcon(QIcon(str(ico)))
     aplicatie = Aplicatie(optiuni)
     aplicatie.show()
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        try:
+            garda.detach()
+        except Exception:
+            pass
+        _MEMORIE_INSTANTA = None

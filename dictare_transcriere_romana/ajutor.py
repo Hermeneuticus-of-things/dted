@@ -39,17 +39,17 @@ ECRANE: dict[str, Ghid] = {
     "noutati": Ghid(
         titlu=f"Ce e nou în v{VERSIUNE}",
         ce_vezi=[
-            "Programul pornește corect după instalare sau actualizare, fără să te trimită din greșeală la asistentul de instalare.",
-            "Poți verifica actualizările din același loc, direct din program.",
+            "Culori calde Hallmark în toată interfața (luminos și întunecat, contrast verificat), aliniate cu Pneuma Soft.",
+            "Dictare mai curată, cu filtru anti-halucinație pentru pauze și zgomot de fond, plus VAD adaptiv și microfon implicit WASAPI.",
+            "Cuvintele cu încredere mică sunt subliniate discret în editor (Ctrl+Shift+N sare direct la următorul), fără a modifica textul salvat.",
             "Textul dictat apare pe ecran cuvânt cu cuvânt, pe măsură ce vorbești; partea gri se confirmă în câteva secunde.",
-            "În bara de jos, lângă butonul roșu de dictare: „⏸ Pauză microfon”. Paragrafele noi se fac din editor (Enter) sau prin comenzi vocale.",
             "Modelul de transcriere se încarcă singur în fundal, imediat după pornirea programului.",
         ],
         ce_faci=[
-            "Dictezi non-stop: apasă butonul roșu (F5) și vorbește — programul scrie în timp ce vorbești, nu te mai așteaptă.",
-            "Vorbești cu cineva lângă tine? Apasă „⏸ Pauză microfon”: programul nu mai aude nimic; la reluare, dictarea continuă de unde a rămas.",
-            "Ai rostit o frază greșit? Ștergi cu Backspace sau selectezi și rescrii; programul învață corectura.",
-            "Începi o idee nouă? Rostește „paragraf nou” sau apasă Enter; pauzele lungi de voce pun singure paragraful nou.",
+            "În Setări → „Limbă și termeni”, apasă „Învață din manuscrise…” ca programul să extragă local numele proprii și termenii din capitolele tale (.txt, .md, .docx).",
+            "Termenii din listă sunt corectați automat și după transcriere (majuscule, cuvinte despărțite greșit, iar prefixul «!» activează reparația fuzzy pentru termeni rari).",
+            "Rostește separat „șterge ultima propoziție” sau „șterge asta” pentru a șterge fraza neterminată curentă, fără a deschide paragraf nou.",
+            "Apasă Ctrl+Shift+N în editor pentru a revizui rapid cuvintele marcate ca nesigure; corecturile făcute de mână se învață automat.",
             "Tastele ți se par incomode? Setări → „Taste rapide”: îți alegi singur tastele; butonul „Pune tot la fel ca la început” le aduce pe cele din fabrică.",
         ],
         urmeaza=[

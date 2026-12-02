@@ -110,14 +110,39 @@ def _nume_purtator(sd, date: dict) -> str:
     return ""
 
 
+def dispozitiv_implicit_wasapi(sd=None) -> int | None:
+    """Alege microfonul implicit de pe sistemul audio WASAPI pe Windows.
+
+    Driverul implicit generic (MME) produce uneori sunet aproape mut pe căști
+    Bluetooth. Dacă WASAPI nu există (Linux/macOS sau sistem fără microfon),
+    întoarce ``None`` și lasă ``sounddevice`` pe implicit.
+    """
+    try:
+        sd = sd or _sd()
+        for purtator in sd.query_hostapis():
+            nume = str(purtator.get("name", "")).upper()
+            if "WASAPI" not in nume:
+                continue
+            index = int(purtator.get("default_input_device", -1))
+            if index >= 0:
+                date = sd.query_devices(index)
+                if int(date.get("max_input_channels", 0) or 0) > 0:
+                    return index
+    except Exception:
+        pass
+    return None
+
+
 def _index_dispozitiv(dispozitiv) -> int | None:
     """Transformă un dispozitiv (număr, nume sau obiect) în numărul lui.
 
-    Când dispozitivul are și sistemul audio, se potrivește amândouă, ca să nu
+    Când dispozitivul este ``None`` (niciun microfon ales explicit), preferă
+    microfonul implicit WASAPI pe Windows (evită MME mut pe căști Bluetooth).
+    Când dispozitivul are și sistemul audio, se potrivesc amândouă, ca să nu
     se nimerească alt dispozitiv cu același nume de pe alt sistem audio.
     """
     if dispozitiv is None:
-        return None
+        return dispozitiv_implicit_wasapi()
     if isinstance(dispozitiv, int):
         return dispozitiv
     nume = getattr(dispozitiv, "nume_brut", None) or str(dispozitiv)

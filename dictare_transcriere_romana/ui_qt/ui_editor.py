@@ -7,11 +7,12 @@ se păstrează; controlul este QTextEdit în locul tk.Text.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFont, QKeySequence, QShortcut, QTextCursor
+from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QPlainTextEdit,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -77,11 +78,14 @@ class Editor(QWidget):
         layout.addWidget(self._bara_cautare)
         layout.addWidget(self._control, stretch=1)
         QShortcut(QKeySequence("Ctrl+F"), self._control, self._caută)
+        QShortcut(QKeySequence("Ctrl+Shift+N"), self._control, self.sari_la_urmatorul_nesigur)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self._bara_cautare, self._inchide_cautare)
 
         self._diacritice_activ = False
         self._provizoriu_start: int | None = None
         self._provizoriu_lungime: int = 0
+        self._cuvinte_nesigure: list[str] = []
+        self._intervale_nesigure: list[tuple[int, int]] = []
 
         # Corecturile învățate: la 0,8 s după ce tastarea se oprește, comparăm
         # textul cu cel dinainte și reținem cuvintele rescrise de mână.
@@ -198,9 +202,64 @@ class Editor(QWidget):
         self._provizoriu_start = None
         self._provizoriu_lungime = 0
         self._control.setPlainText(text)
+        self.curata_marcaje_nesigure()
         self._control.moveCursor(QTextCursor.MoveOperation.End)
         # Schimbarea integrală (text nou transcris) nu se învață ca „corecturi”.
         self._text_ultim = self._control.toPlainText()
+
+    def curata_marcaje_nesigure(self) -> None:
+        """Șterge sublinierile vizuale ale cuvintelor nesigure."""
+        self._cuvinte_nesigure = []
+        self._intervale_nesigure = []
+        self._control.setExtraSelections([])
+
+    def marcheaza_cuvinte_nesigure(self, cuvinte: list[str]) -> int:
+        """Subliniază discret în editor cuvintele unde Whisper a avut încredere mică."""
+        from .. import cuvinte_nesigure as cn
+
+        self._cuvinte_nesigure = list(cuvinte or [])
+        intervale = cn.intervale_in_text(self._control.toPlainText(), self._cuvinte_nesigure)
+        self._intervale_nesigure = intervale
+        selectii: list[QTextEdit.ExtraSelection] = []
+        fmt = QTextCharFormat()
+        fmt.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
+        fmt.setUnderlineColor(QColor("#d97706"))
+        for start, sfarsit in intervale:
+            sel = QTextEdit.ExtraSelection()
+            cursor = self._control.textCursor()
+            cursor.setPosition(start)
+            cursor.setPosition(sfarsit, QTextCursor.MoveMode.KeepAnchor)
+            sel.cursor = cursor
+            sel.format = fmt
+            selectii.append(sel)
+        self._control.setExtraSelections(selectii)
+        return len(selectii)
+
+    def sari_la_urmatorul_nesigur(self) -> bool:
+        """Selectează următorul cuvânt nesigur după cursor (cu reluare de la început)."""
+        if not self._cuvinte_nesigure:
+            return False
+        from .. import cuvinte_nesigure as cn
+
+        intervale = cn.intervale_in_text(self._control.toPlainText(), self._cuvinte_nesigure)
+        self._intervale_nesigure = intervale
+        if not intervale:
+            self.curata_marcaje_nesigure()
+            return False
+        pozitie = self._control.textCursor().selectionEnd()
+        ales = None
+        for start, sfarsit in intervale:
+            if start >= pozitie:
+                ales = (start, sfarsit)
+                break
+        if ales is None:
+            ales = intervale[0]
+        cursor = self._control.textCursor()
+        cursor.setPosition(ales[0])
+        cursor.setPosition(ales[1], QTextCursor.MoveMode.KeepAnchor)
+        self._control.setTextCursor(cursor)
+        self._control.setFocus()
+        return True
 
     def _sterge_provizoriu_intern(self, cursor: QTextCursor) -> None:
         """Șterge fragmentul provizoriu live dacă există, poziționând cursorul la începutul lui."""

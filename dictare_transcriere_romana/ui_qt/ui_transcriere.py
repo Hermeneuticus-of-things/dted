@@ -646,9 +646,14 @@ class PaginaTranscriere(QWidget):
         return callback
 
     def _adauga_text(self, fragment: str) -> None:
-        from .. import inlocuiri, text_ro
+        from .. import inlocuiri, text_ro, vocabular
 
-        fragment = text_ro.marcaje_paragraf(text_ro.curata_repetari(inlocuiri.aplica(fragment)))
+        termeni_cfg = getattr(self.config, "termeni", "") or ""
+        fragment = text_ro.marcaje_paragraf(
+            text_ro.curata_repetari(
+                vocabular.aplica_termeni(inlocuiri.aplica(fragment), termeni_cfg)
+            )
+        )
         curent = self.editor.text()
         if curent:
             nou = curent + " " + fragment
@@ -672,6 +677,15 @@ class PaginaTranscriere(QWidget):
         )
         self.stare.text = text_complet
         self.editor.set_text(text_complet)
+        if getattr(self.config, "marcheaza_cuvinte_nesigure", True) and getattr(self.stare, "segmente", None):
+            try:
+                from .. import cuvinte_nesigure
+
+                nesigure = cuvinte_nesigure.extrage_cuvinte_nesigure(self.stare.segmente)
+                if nesigure and hasattr(self.editor, "marcheaza_cuvinte_nesigure"):
+                    self.editor.marcheaza_cuvinte_nesigure(nesigure)
+            except Exception:
+                pass
         # Reține fișierul ca transcris (47) și pornește următorul din coadă (35).
         from .. import biblioteca
 

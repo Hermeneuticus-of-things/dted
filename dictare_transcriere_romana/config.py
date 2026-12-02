@@ -64,9 +64,8 @@ class Config:
     arata_sfaturi: bool = True            # bara de sfaturi inteligente (contextuale) în interfață
     pauza_rand_sec: int = 4               # liniște continuă peste atâtea secunde → rând nou automat
     pauza_paragraf_sec: int = 8           # liniște continuă peste atâtea secunde → paragraf nou automat
-    arata_sfaturi: bool = True            # bara de sfaturi inteligente (contextuale) în interfață
-    arata_sfaturi: bool = True            # bara de sfaturi inteligente (contextuale) în interfață
-    arata_sfaturi: bool = True            # bara de sfaturi inteligente (contextuale) în interfață
+    marcheaza_cuvinte_nesigure: bool = True  # subliniază discret cuvintele cu încredere mică în editor
+    pachete_termeni: list[str] = field(default_factory=list)  # pachete active de termeni
     prag_activare_db: int = -35           # pragul activării vocale, în dB
     scurtaturi: dict[str, str] = field(default_factory=lambda: dict(SCURTATURI_IMPLICIT))
 

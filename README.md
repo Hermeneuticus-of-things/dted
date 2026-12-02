@@ -204,6 +204,14 @@ textul documentului sau căile personale de pe calculator.
 - **Dictare mult mai precisă în limba română (de până la 4× mai puține cuvinte ratate)** — programul nu mai taie bucățile în mijlocul cuvintelor lungi, păstrează contextul ultimelor fraze dictate și folosește o decodare mai atentă pe textul final, păstrând afișarea live rapidă.
 - **Compatibil direct cu actualizarea din program** — toate versiunile deja instalate (v0.6.10+) primesc îmbunătățirea direct prin „Caută actualizări”, fără reinstalare. Măsurătorile complete pe 4 niveluri de dificultate lingvistică sunt în [`docs/MODELE_ROMANA.md`](docs/MODELE_ROMANA.md).
 
+### 🆕 Ce e nou în v0.6.17
+
+- **Culori calde Hallmark în toată interfața** — temă luminoasă și temă întunecată calde (hârtie crem, accente ocru-bronz, contrast verificat), aliniate vizual cu Pneuma Soft.
+- **Dictare mai curată, cu mai puține greșeli** — filtru anti-halucinație pentru pauze și zgomot de fond, prag adaptiv pentru microfoane și căști Bluetooth și selecție automată pe WASAPI.
+- **Evidențierea cuvintelor nesigure** — cuvintele cu încredere mică sunt subliniate discret în editor (fără să modifice textul salvat), cu `Ctrl+Shift+N` pentru a sări direct la următorul.
+- **Învățare automată de termeni din manuscrise** — în Setări → *Limbă și termeni*, poți scana local un folder cu capitole (`.txt`, `.md`, `.docx`) ca programul să învețe numele proprii și termenii tăi, plus post-corecție automată la transcriere.
+- **Comandă vocală de anulare** — rostită separat, „șterge ultima propoziție” / „șterge asta” șterge fraza curentă fără a deschide paragraf nou.
+
 ## Ce s-a făcut și ce urmează
 
 ### Deja disponibil
@@ -263,6 +271,6 @@ Testele rulează automat pe Windows și Linux la fiecare commit ·
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;TED v0.6.16 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
+<sub>D&amp;TED v0.6.17 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
 
 </div>
