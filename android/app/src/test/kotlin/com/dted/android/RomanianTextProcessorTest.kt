@@ -87,4 +87,18 @@ class RomanianTextProcessorTest {
             ),
         )
     }
+
+    @Test
+    fun detectsAndStripsMultiWordWhisperRepetitionLoops() {
+        val loop1 = "de sr-o.numpe de sr-o.numpe de sr-o.numpe de sr-o.numpe de sr-o.numpe"
+        assertTrue(RomanianTextProcessor.isDegenerateRepetitionLoop(loop1))
+        assertEquals("de sr-o.numpe", RomanianTextProcessor.cleanRepetitions(loop1))
+
+        val loop2 = "în fața-numă în fața-numă în fața-numă în fața-numă în fața-numă"
+        assertTrue(RomanianTextProcessor.isDegenerateRepetitionLoop(loop2))
+        assertEquals("în fața-numă", RomanianTextProcessor.cleanRepetitions(loop2))
+
+        val normal = "Bună ziua, testăm dictarea vocală în limba română pe telefon."
+        assertFalse(RomanianTextProcessor.isDegenerateRepetitionLoop(normal))
+    }
 }
