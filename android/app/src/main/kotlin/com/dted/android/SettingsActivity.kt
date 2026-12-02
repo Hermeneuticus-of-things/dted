@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,24 @@ class SettingsActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isNullOrEmpty()) return@registerForActivityResult
             importLocalModelUris(uris)
+        }
+
+    private val importManuscriptLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            ioExecutor.execute {
+                try {
+                    val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    val count = LocalDictionary.importVocabularyFromText(this, text)
+                    runOnUiThread {
+                        Toast.makeText(this, "Importate $count cuvinte în dicționarul local.", Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Eroare import manuscris: ${e.message}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,11 +149,103 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.setNumberRowEnabled(this, checked)
         }
 
+        val chkGlide = findViewById<CheckBox>(R.id.chkGlideTyping)
+        chkGlide.isChecked = DtedPrefs.isGlideEnabled(this)
+        chkGlide.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setGlideEnabled(this, checked)
+        }
+
+        val chkAuto = findViewById<CheckBox>(R.id.chkAutoCorrect)
+        chkAuto.isChecked = DtedPrefs.isAutoCorrectEnabled(this)
+        chkAuto.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setAutoCorrectEnabled(this, checked)
+        }
+
+        val chkIncog = findViewById<CheckBox>(R.id.chkIncognito)
+        chkIncog.isChecked = DtedPrefs.isIncognito(this)
+        chkIncog.setOnCheckedChangeListener { _, checked ->
+            DtedPrefs.setIncognito(this, checked)
+        }
+
+        val txtScale = findViewById<TextView>(R.id.txtScaleLabel)
+        val seekScale = findViewById<SeekBar>(R.id.seekScale)
+        val curPct = DtedPrefs.getScalePercent(this)
+        seekScale.progress = (curPct - 80).coerceIn(0, 55)
+        txtScale.text = "Mărime tastatură (Vector Resizable): $curPct%"
+        seekScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val pct = 80 + progress
+                txtScale.text = "Mărime tastatură (Vector Resizable): $pct%"
+                DtedPrefs.setScalePercent(this@SettingsActivity, pct)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        val btnLayout = findViewById<Button>(R.id.btnCycleLayout)
+        fun refreshLayoutBtn() { btnLayout.text = "Layout: ${DtedPrefs.getLayoutType(this).label}" }
+        refreshLayoutBtn()
+        btnLayout.setOnClickListener {
+            val all = KeyboardState.LayoutType.entries
+            val cur = DtedPrefs.getLayoutType(this)
+            DtedPrefs.setLayoutType(this, all[(all.indexOf(cur) + 1) % all.size])
+            refreshLayoutBtn()
+        }
+
+        val btnViewMode = findViewById<Button>(R.id.btnCycleViewMode)
+        fun refreshViewModeBtn() { btnViewMode.text = "Mod: ${DtedPrefs.getViewMode(this).label}" }
+        refreshViewModeBtn()
+        btnViewMode.setOnClickListener {
+            val all = KeyboardState.ViewMode.entries
+            val cur = DtedPrefs.getViewMode(this)
+            DtedPrefs.setViewMode(this, all[(all.indexOf(cur) + 1) % all.size])
+            refreshViewModeBtn()
+        }
+
+        val btnProvider = findViewById<Button>(R.id.btnToggleProvider)
+        fun refreshProviderBtn() {
+            val p = DtedPrefs.getInferenceProvider(this)
+            btnProvider.text = if (p == "nnapi") {
+                "Accelerare motor: NNAPI / NPU (fallback automat CPU)"
+            } else {
+                "Accelerare motor: CPU (6 nuclee · stabil)"
+            }
+        }
+        refreshProviderBtn()
+        btnProvider.setOnClickListener {
+            val next = if (DtedPrefs.getInferenceProvider(this) == "cpu") "nnapi" else "cpu"
+            DtedPrefs.setInferenceProvider(this, next)
+            LocalWhisperEngine.SharedRecognizer.release()
+            refreshProviderBtn()
+        }
+
         val editTerms = findViewById<EditText>(R.id.editSettingsTerms)
         editTerms.setText(DtedPrefs.getTerms(this))
         findViewById<Button>(R.id.btnSaveTerms).setOnClickListener {
             DtedPrefs.setTerms(this, editTerms.text.toString())
             Toast.makeText(this, "Termenii au fost salvați.", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.btnImportManuscript).setOnClickListener {
+            importManuscriptLauncher.launch(arrayOf("text/*", "*/*"))
+        }
+
+        val editScKey = findViewById<EditText>(R.id.editShortcutKey)
+        val editScVal = findViewById<EditText>(R.id.editShortcutVal)
+        findViewById<Button>(R.id.btnAddShortcut).setOnClickListener {
+            val k = editScKey.text.toString().trim()
+            val v = editScVal.text.toString().trim()
+            if (k.isNotEmpty() && v.isNotEmpty()) {
+                ClipboardStore.setShortcut(this, k, v)
+                editScKey.setText("")
+                editScVal.setText("")
+                Toast.makeText(this, "Șablon salvat: $k → $v", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        findViewById<Button>(R.id.btnClearPersonalData).setOnClickListener {
+            DtedPrefs.clearPersonalData(this)
+            editTerms.setText("")
+            Toast.makeText(this, "Toate datele personale au fost șterse.", Toast.LENGTH_LONG).show()
         }
 
         refreshThemeButtons()

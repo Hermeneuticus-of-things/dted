@@ -346,9 +346,90 @@
                 android:text="Afișează permanent rândul de cifre (1–0)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkGlideTyping"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Glide Typing (scrie glisând degetul peste litere, 100% local)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkAutoCorrect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Autocorectare locală RO / FR / EN (Undo cu Backspace)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/chkIncognito"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mod Incognito (dezactivează învățarea și istoricul clipboard)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <!-- Scalare vectorială (Vector Resizable) -->
+            <TextView
+                android:id="@+id/txtScaleLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Mărime tastatură (Vector Resizable): 100%"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/seekScale"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="55"
+                android:progress="20" />
+
+            <!-- Layout & Mod afișare & NPU -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCycleLayout"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Layout: QWERTY"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnCycleViewMode"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Mod: Complet"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnToggleProvider"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Accelerare motor: CPU (6 nuclee · stabil)"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Secțiunea 4: Nume și termeni -->
+        <!-- Secțiunea 4: Dicționar personal, manuscrise, șabloane și confidențialitate -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -361,7 +442,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Nume și termeni corectați automat"
+                android:text="Dicționar personal, șabloane și confidențialitate"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -372,22 +453,96 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_editor_paper"
-                android:hint="ex.: Ion Popescu, Cluj-Napoca, ANAF"
+                android:hint="Termeni: ex. Ion Popescu, Cluj-Napoca, ANAF"
                 android:minHeight="44dp"
                 android:padding="10dp"
                 android:textColor="@color/dted_text"
                 android:textColorHint="@color/dted_muted"
                 android:textSize="13sp" />
 
-            <Button
-                android:id="@+id/btnSaveTerms"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Salvează termenii"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSaveTerms"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Salvează termenii"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnImportManuscript"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Importă manuscris (.txt/.md)"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Adăugare rapidă șablon / text shortcut -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/editShortcutKey"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_editor_paper"
+                    android:hint="Abreviere (ex. adr)"
+                    android:minHeight="40dp"
+                    android:padding="8dp"
+                    android:textColor="@color/dted_text"
+                    android:textColorHint="@color/dted_muted"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/editShortcutVal"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="2"
+                    android:background="@drawable/bg_editor_paper"
+                    android:hint="Text extins automat la Space"
+                    android:minHeight="40dp"
+                    android:padding="8dp"
+                    android:textColor="@color/dted_text"
+                    android:textColorHint="@color/dted_muted"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnAddShortcut"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="@color/dted_accent"
+                    android:minHeight="40dp"
+                    android:text="+"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnClearPersonalData"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Șterge toate datele personale (clipboard, cuvinte învățate, termeni)"
+                android:textColor="@color/dted_danger"
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

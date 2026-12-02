@@ -5,7 +5,8 @@ import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 
 /**
- * Preferințe centralizate D&Ted Android (temă, model local activ, comportament tastatură).
+ * Preferințe centralizate D&Ted Android (temă, model local activ, layout, scalare vectorială,
+ * mod Incognito, comportament tastatură și NPU/CPU).
  */
 object DtedPrefs {
 
@@ -49,13 +50,6 @@ object DtedPrefs {
         prefs(context).edit().putBoolean("ime_compact_on_dictate", enabled).apply()
     }
 
-    fun isReviewMode(context: Context): Boolean =
-        prefs(context).getBoolean("ime_review_mode", false)
-
-    fun setReviewMode(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("ime_review_mode", enabled).apply()
-    }
-
     fun isHapticEnabled(context: Context): Boolean =
         prefs(context).getBoolean("ime_haptic", true)
 
@@ -70,6 +64,60 @@ object DtedPrefs {
         prefs(context).edit().putBoolean("ime_number_row", enabled).apply()
     }
 
+    fun isIncognito(context: Context): Boolean =
+        prefs(context).getBoolean("ime_incognito", false)
+
+    fun setIncognito(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_incognito", enabled).apply()
+    }
+
+    fun isGlideEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_glide", true)
+
+    fun setGlideEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_glide", enabled).apply()
+    }
+
+    fun isAutoCorrectEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_autocorrect", true)
+
+    fun setAutoCorrectEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_autocorrect", enabled).apply()
+    }
+
+    /** Scalare vectorială a tastaturii: 80% .. 135% (implicit 100%). */
+    fun getScalePercent(context: Context): Int =
+        prefs(context).getInt("ime_scale_pct", 100).coerceIn(80, 135)
+
+    fun setScalePercent(context: Context, pct: Int) {
+        prefs(context).edit().putInt("ime_scale_pct", pct.coerceIn(80, 135)).apply()
+    }
+
+    fun getLayoutType(context: Context): KeyboardState.LayoutType {
+        val raw = prefs(context).getString("ime_layout", KeyboardState.LayoutType.QWERTY.name)
+        return KeyboardState.LayoutType.entries.firstOrNull { it.name == raw } ?: KeyboardState.LayoutType.QWERTY
+    }
+
+    fun setLayoutType(context: Context, layout: KeyboardState.LayoutType) {
+        prefs(context).edit().putString("ime_layout", layout.name).apply()
+    }
+
+    fun getViewMode(context: Context): KeyboardState.ViewMode {
+        val raw = prefs(context).getString("ime_view_mode", KeyboardState.ViewMode.FULL.name)
+        return KeyboardState.ViewMode.entries.firstOrNull { it.name == raw } ?: KeyboardState.ViewMode.FULL
+    }
+
+    fun setViewMode(context: Context, mode: KeyboardState.ViewMode) {
+        prefs(context).edit().putString("ime_view_mode", mode.name).apply()
+    }
+
+    fun getInferenceProvider(context: Context): String =
+        prefs(context).getString("asr_provider", "cpu") ?: "cpu"
+
+    fun setInferenceProvider(context: Context, provider: String) {
+        prefs(context).edit().putString("asr_provider", provider).apply()
+    }
+
     fun getTerms(context: Context): String =
         prefs(context).getString("terms", "").orEmpty()
 
@@ -82,5 +130,14 @@ object DtedPrefs {
 
     fun setKeyboardLanguage(context: Context, lang: String) {
         prefs(context).edit().putString("ime_language", lang).apply()
+    }
+
+    fun clearPersonalData(context: Context) {
+        prefs(context).edit()
+            .remove("draft_text")
+            .remove("terms")
+            .apply()
+        ClipboardStore.clearAll(context)
+        LocalDictionary.clearLearnedWords(context)
     }
 }

@@ -324,34 +324,47 @@ class LocalWhisperEngine(
 
             val cpus = Runtime.getRuntime().availableProcessors()
             val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
-            Log.i(TAG, "Loading recognizer model=${resolved.spec.id} kind=${resolved.spec.kind} threads=$threads")
+            val preferredProvider = DtedPrefs.getInferenceProvider(context)
+            Log.i(TAG, "Loading recognizer model=${resolved.spec.id} kind=${resolved.spec.kind} threads=$threads provider=$preferredProvider")
 
-            val modelConfig = when (resolved.spec.kind) {
-                OfflineModelManager.ModelKind.NEMO_TRANSDUCER -> OfflineModelConfig(
-                    transducer = OfflineTransducerModelConfig(
-                        encoder = resolved.encoderPath,
-                        decoder = resolved.decoderPath,
-                        joiner = resolved.joinerPath.orEmpty(),
-                    ),
-                    tokens = resolved.tokensPath,
-                    modelType = "nemo_transducer",
-                    numThreads = threads,
-                    provider = "cpu",
-                )
-                OfflineModelManager.ModelKind.WHISPER -> OfflineModelConfig(
-                    whisper = OfflineWhisperModelConfig(
-                        encoder = resolved.encoderPath,
-                        decoder = resolved.decoderPath,
-                        language = DtedPrefs.getKeyboardLanguage(context),
-                        task = "transcribe",
-                    ),
-                    tokens = resolved.tokensPath,
-                    numThreads = threads,
-                    provider = "cpu",
-                )
+            fun buildRecognizer(provider: String): OfflineRecognizer {
+                val modelConfig = when (resolved.spec.kind) {
+                    OfflineModelManager.ModelKind.NEMO_TRANSDUCER -> OfflineModelConfig(
+                        transducer = OfflineTransducerModelConfig(
+                            encoder = resolved.encoderPath,
+                            decoder = resolved.decoderPath,
+                            joiner = resolved.joinerPath.orEmpty(),
+                        ),
+                        tokens = resolved.tokensPath,
+                        modelType = "nemo_transducer",
+                        numThreads = threads,
+                        provider = provider,
+                    )
+                    OfflineModelManager.ModelKind.WHISPER -> OfflineModelConfig(
+                        whisper = OfflineWhisperModelConfig(
+                            encoder = resolved.encoderPath,
+                            decoder = resolved.decoderPath,
+                            language = DtedPrefs.getKeyboardLanguage(context),
+                            task = "transcribe",
+                        ),
+                        tokens = resolved.tokensPath,
+                        numThreads = threads,
+                        provider = provider,
+                    )
+                }
+                return OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig))
             }
 
-            val created = OfflineRecognizer(null, OfflineRecognizerConfig(modelConfig = modelConfig))
+            val created = try {
+                buildRecognizer(preferredProvider)
+            } catch (e: Exception) {
+                if (preferredProvider != "cpu") {
+                    Log.w(TAG, "Provider $preferredProvider failed (${e.message}), falling back to CPU")
+                    buildRecognizer("cpu")
+                } else {
+                    throw e
+                }
+            }
             cached = created
             cachedSpec = resolved.spec
             return Pair(created, resolved.spec)
