@@ -23,6 +23,8 @@ from typing import Callable
 
 from . import jurnal
 
+_ULTIMUL_REZUMAT_DISPOZITIVE = ""
+
 #: Cât se ascultă fiecare microfon la alegerea automată (secunde).
 SECUNDE_PROBA = 0.35
 
@@ -273,9 +275,11 @@ def listeaza() -> tuple[list[Dispozitiv], list[Dispozitiv]]:
         # Purtătorul ales nu are nimic: se reia citirea cu toate dispozitivele.
         jurnal.atentionare("Sistemul audio preferat nu are dispozitive; citesc toate.")
         return _listeaza_toate(sd, dispozitive, implicit_in, implicit_out)
-    jurnal.info(
-        f"Dispozitive de sunet găsite: {len(intrari)} microfoane, {len(iesiri)} ieșiri."
-    )
+    rezumat = f"Dispozitive de sunet găsite: {len(intrari)} microfoane, {len(iesiri)} ieșiri."
+    global _ULTIMUL_REZUMAT_DISPOZITIVE
+    if rezumat != _ULTIMUL_REZUMAT_DISPOZITIVE:
+        _ULTIMUL_REZUMAT_DISPOZITIVE = rezumat
+        jurnal.info(rezumat)
     return intrari, iesiri
 
 

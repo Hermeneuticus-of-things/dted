@@ -212,6 +212,13 @@ textul documentului sau căile personale de pe calculator.
 - **Învățare automată de termeni din manuscrise** — în Setări → *Limbă și termeni*, poți scana local un folder cu capitole (`.txt`, `.md`, `.docx`) ca programul să învețe numele proprii și termenii tăi, plus post-corecție automată la transcriere.
 - **Comandă vocală de anulare** — rostită separat, „șterge ultima propoziție” / „șterge asta” șterge fraza curentă fără a deschide paragraf nou.
 
+### 🆕 Ce e nou în v0.6.18
+
+- **Instalare și pornire curată după actualizare** — o versiune nou instalată pornește garantat codul nou și curăță automat vechile pachete descărcate anterior.
+- **O singură instanță, fără ferestre blocate** — dacă deschizi D&TED a doua oară, aduce fereastra existentă în față și iese curat.
+- **Interfață mai curată** — eliminată dublura „Internet pornit” din bara de jos, butonul roșu „● Dictează (F5)” are simbol alb curat, scala vumetrului dB se afișează complet, iar închiderea aplicației oprește imediat microfonul.
+- **Comenzi din linia de comandă vizibile în terminal** — `--verifica` și `--transcrie` afișează ieșirea direct în consolă și pe Windows.
+
 ## Ce s-a făcut și ce urmează
 
 ### Deja disponibil
@@ -271,6 +278,6 @@ Testele rulează automat pe Windows și Linux la fiecare commit ·
 
 Cu 🎙 și 🤍 pentru limba română
 
-<sub>D&amp;TED v0.6.17 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
+<sub>D&amp;TED v0.6.18 · Whisper large-v3-turbo (eek, optimizat RO) · CTranslate2 · PySide6 · Inno Setup</sub>
 
 </div>

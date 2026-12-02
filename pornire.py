@@ -27,6 +27,28 @@ try:
     def _tuplu_v(v: str) -> tuple[int, ...]:
         return tuple(int(x) for x in _re.findall(r"\d+", str(v or "")))
 
+    def _versiune_baza_pachet() -> str:
+        """Citește versiunea inclusă în instalare, atât din surse cât și din PyInstaller (frozen)."""
+        _const_baza = RADACINA / "dictare_transcriere_romana" / "constante.py"
+        if _const_baza.is_file():
+            _m = _re.search(
+                r'VERSIUNE\s*=\s*["\']([^"\']+)["\']',
+                _const_baza.read_text(encoding="utf-8"),
+            )
+            if _m:
+                return _m.group(1)
+        # În executabilul construit (PyInstaller), constante.py este în arhiva PYZ,
+        # nu ca fișier pe disc: îl importăm din pachetul înghețat înainte de override.
+        try:
+            import dictare_transcriere_romana.constante as _c_inghetat
+
+            _v = str(getattr(_c_inghetat, "VERSIUNE", "") or "").strip()
+            if _v:
+                return _v
+        except Exception:
+            pass
+        return "0.0.0"
+
     _baza_inst = os.environ.get("DICTARE_DIR") or os.path.join(
         os.environ.get("LOCALAPPDATA", ""), "Dictare&Transcriere Română"
     )
@@ -37,14 +59,16 @@ try:
         if _fis_vers.is_file():
             _date_v = _json.loads(_fis_vers.read_text(encoding="utf-8"))
             _v_local = str((_date_v.get("program") or {}).get("versiune", "")).strip()
-        # Citim versiunea de bază din constante.py
-        _const_baza = RADACINA / "dictare_transcriere_romana" / "constante.py"
-        _v_baza = "0.0.0"
-        if _const_baza.is_file():
-            _m = _re.search(r'VERSIUNE\s*=\s*["\']([^"\']+)["\']', _const_baza.read_text(encoding="utf-8"))
-            if _m:
-                _v_baza = _m.group(1)
+        _v_baza = _versiune_baza_pachet()
         if _v_local and _tuplu_v(_v_local) > _tuplu_v(_v_baza):
+            # Dacă am importat pachetul înghețat ca să-i citim versiunea, îl scoatem
+            # curat din sys.modules înainte de a încărca actualizarea mai nouă.
+            for _cheie in [
+                k for k in list(sys.modules)
+                if k == "dictare_transcriere_romana"
+                or k.startswith("dictare_transcriere_romana.")
+            ]:
+                sys.modules.pop(_cheie, None)
             if str(_prog_actualizat) not in sys.path:
                 sys.path.insert(0, str(_prog_actualizat))
             # În programul construit (PyInstaller), modulele înghețate au prioritate
@@ -67,9 +91,21 @@ try:
                         _spec.loader.exec_module(_modul)
             except Exception:
                 pass
-        elif _v_local and _tuplu_v(_v_local) <= _tuplu_v(_v_baza):
-            # Instalatorul nou e la zi sau mai nou decât vechea actualizare descărcată: curățăm override-ul vechi.
+        elif not _v_local or _tuplu_v(_v_local) <= _tuplu_v(_v_baza):
+            # Instalatorul nou e la zi sau mai nou decât vechea actualizare descărcată:
+            # curățăm complet override-ul vechi ca să nu deturneze noua versiune.
             _shutil.rmtree(_prog_actualizat, ignore_errors=True)
+            if _fis_vers.is_file() and _v_baza != "0.0.0":
+                try:
+                    _date_v = _json.loads(_fis_vers.read_text(encoding="utf-8"))
+                    if isinstance(_date_v, dict):
+                        _date_v["program"] = {"versiune": _v_baza}
+                        _fis_vers.write_text(
+                            _json.dumps(_date_v, ensure_ascii=False, indent=2),
+                            encoding="utf-8",
+                        )
+                except Exception:
+                    pass
 except Exception:
     pass
 

@@ -1130,8 +1130,13 @@ class VumetruDb(QWidget):
             painter.drawLine(poz, 1, poz, h_bar - 2)
             if self._etichete and db in (0.0, -6.0, -12.0, -20.0, -30.0, -60.0):
                 eticheta = "0" if db == 0.0 else str(int(db))
-                aliniere = 2 if db > -50 else -12
-                painter.drawText(poz + aliniere, inaltime - 2, eticheta)
+                if db == -60.0:
+                    poz_x = 2
+                elif db == 0.0:
+                    poz_x = max(2, latime - 10)
+                else:
+                    poz_x = max(2, min(latime - 18, poz - 8))
+                painter.drawText(poz_x, inaltime - 2, eticheta)
         painter.end()
 
 
