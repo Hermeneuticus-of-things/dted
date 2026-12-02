@@ -34,10 +34,11 @@ jobs:
           cp /tmp/build-android-arm64/libdted_whisper.so /tmp/release-assets/libdted_whisper-arm64-v8a.so
           ls -lh /tmp/release-assets/libdted_whisper-arm64-v8a.so
 
-      - name: Build host whisper-quantize tool
+      - name: Build host quantize tool
         run: |
-          cmake -S /tmp/whisper.cpp -B /tmp/build-host -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/build-host --target whisper-quantize -j$(nproc)
+          cmake -S /tmp/whisper.cpp -B /tmp/build-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_EXAMPLES=ON
+          cmake --build /tmp/build-host -j$(nproc)
+          ls -la /tmp/build-host/bin/
 
       - name: Install Python deps for HF -> GGML conversion
         run: |
@@ -53,8 +54,10 @@ jobs:
           '
           git clone --depth 1 https://github.com/openai/whisper.git /tmp/openai-whisper
           python3 /tmp/whisper.cpp/models/convert-h5-to-ggml.py /tmp/eek-ro /tmp/openai-whisper /tmp/ggml-out
-          /tmp/build-host/bin/whisper-quantize /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-eek-whisper-turbo-ro-q5_0.bin q5_0
-          /tmp/build-host/bin/whisper-quantize /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-eek-whisper-turbo-ro-q8_0.bin q8_0
+          QUANT_BIN="$(find /tmp/build-host/bin -maxdepth 1 -type f -name '*quantize*' | head -n 1)"
+          echo "Using quantize binary: $QUANT_BIN"
+          "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-eek-whisper-turbo-ro-q5_0.bin q5_0
+          "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-eek-whisper-turbo-ro-q8_0.bin q8_0
           cp /tmp/eek-ro/LICENSE /tmp/release-assets/LICENSE-MIT-eek-whisper-turbo-ro-en.txt || true
           cd /tmp/release-assets
           sha256sum * > SHA256SUMS.txt
