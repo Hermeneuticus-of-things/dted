@@ -47,6 +47,26 @@ class OfflineEngineSupportTest {
     }
 
     @Test
+    fun parakeetTransducerModelRequiresJoinerAndPreferredSelectionWorks() {
+        val dir = createTempDirectory("dted-parakeet-test").toFile()
+        try {
+            val pkDir = OfflineModelManager.modelDirectory(dir, OfflineModelManager.PARAKEET_TDT_V3)
+            pkDir.mkdirs()
+            File(pkDir, "encoder.int8.onnx").writeText("enc")
+            File(pkDir, "decoder.int8.onnx").writeText("dec")
+            File(pkDir, "tokens.txt").writeText("tok")
+            // Fără joiner -> nu e gata
+            assertFalse(OfflineModelManager.isModelReady(dir, OfflineModelManager.PARAKEET_TDT_V3))
+            File(pkDir, "joiner.int8.onnx").writeText("joi")
+            assertTrue(OfflineModelManager.isModelReady(dir, OfflineModelManager.PARAKEET_TDT_V3))
+            val resolved = OfflineModelManager.findAnyInstalled(dir, OfflineModelManager.PARAKEET_TDT_V3.id)
+            assertTrue(resolved != null && resolved.joinerPath != null)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun longAudioSplitsBelowWhisper30sLimit() {
         val sr = AudioSignalGuard.SAMPLE_RATE
         // 55 secunde de audio (cu o pauză clară la secunda 22)

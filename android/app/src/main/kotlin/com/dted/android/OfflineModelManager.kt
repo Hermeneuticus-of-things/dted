@@ -4,21 +4,42 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Manager local de modele Whisper ONNX pentru D&TED Android (100% offline, ZERO Google).
+ * Manager local de modele ASR ONNX pentru D&TED Android (100% offline, ZERO Google).
+ * Suportă atât NVIDIA Parakeet TDT v3 (nemo_transducer — ultra-rapid, 25 limbi europene incl. RO),
+ * cât și modelele Whisper ONNX (Turbo / Base).
  */
 object OfflineModelManager {
 
+    enum class ModelKind {
+        NEMO_TRANSDUCER,
+        WHISPER,
+    }
+
     data class ModelSpec(
         val id: String,
+        val shortName: String,
         val label: String,
+        val kind: ModelKind,
         val archiveUrl: String,
         val sizeMb: Int,
         val requiredFiles: List<String>,
     )
 
+    val PARAKEET_TDT_V3 = ModelSpec(
+        id = "parakeet-tdt-v3",
+        shortName = "Parakeet v3 RO",
+        label = "Parakeet TDT v3 RO (recomandat · ultra-rapid, 465 MB)",
+        kind = ModelKind.NEMO_TRANSDUCER,
+        archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+        sizeMb = 465,
+        requiredFiles = listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+    )
+
     val WHISPER_TURBO = ModelSpec(
         id = "whisper-turbo",
-        label = "Whisper Turbo RO (recomandat, 563 MB)",
+        shortName = "Whisper Turbo RO",
+        label = "Whisper Turbo RO (clasa Desktop, 563 MB)",
+        kind = ModelKind.WHISPER,
         archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
         sizeMb = 563,
         requiredFiles = listOf("turbo-encoder.int8.onnx", "turbo-decoder.int8.onnx", "turbo-tokens.txt"),
@@ -26,7 +47,9 @@ object OfflineModelManager {
 
     val WHISPER_BASE = ModelSpec(
         id = "whisper-base",
+        shortName = "Whisper Base RO",
         label = "Whisper Base RO (ușor și rapid, 207 MB)",
+        kind = ModelKind.WHISPER,
         archiveUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2",
         sizeMb = 207,
         requiredFiles = listOf("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt"),
@@ -35,12 +58,13 @@ object OfflineModelManager {
     // Alias compatibil cu testele anterioare
     val WHISPER_RO_ONNX = WHISPER_TURBO
 
-    val ALL_MODELS: List<ModelSpec> = listOf(WHISPER_TURBO, WHISPER_BASE)
+    val ALL_MODELS: List<ModelSpec> = listOf(PARAKEET_TDT_V3, WHISPER_TURBO, WHISPER_BASE)
 
     data class ResolvedModel(
         val spec: ModelSpec,
         val encoderPath: String,
         val decoderPath: String,
+        val joinerPath: String?,
         val tokensPath: String,
     )
 
@@ -50,8 +74,17 @@ object OfflineModelManager {
     fun isModelReady(baseDir: File, spec: ModelSpec = WHISPER_TURBO): Boolean =
         resolveModel(baseDir, spec) != null
 
-    /** Caută modelul cerut (sau orice model local instalat, preferând Turbo). */
-    fun findAnyInstalled(baseDir: File): ResolvedModel? {
+    fun deleteModel(baseDir: File, spec: ModelSpec): Boolean =
+        modelDirectory(baseDir, spec).deleteRecursively()
+
+    /** Caută modelul preferat (dacă e instalat) sau primul model local disponibil (preferând Parakeet → Turbo → Base). */
+    fun findAnyInstalled(baseDir: File, preferredId: String? = null): ResolvedModel? {
+        if (!preferredId.isNullOrBlank()) {
+            val prefSpec = ALL_MODELS.firstOrNull { it.id == preferredId }
+            if (prefSpec != null) {
+                resolveModel(baseDir, prefSpec)?.let { return it }
+            }
+        }
         for (spec in ALL_MODELS) {
             resolveModel(baseDir, spec)?.let { return it }
         }
@@ -69,10 +102,18 @@ object OfflineModelManager {
             ?: files.firstOrNull { it.name.contains("decoder") && it.name.endsWith(".onnx") }
             ?: return null
         val tokens = files.firstOrNull { it.name.endsWith("tokens.txt") } ?: return null
+        val joiner = if (spec.kind == ModelKind.NEMO_TRANSDUCER) {
+            files.firstOrNull { it.name.contains("joiner") && it.name.endsWith(".int8.onnx") }
+                ?: files.firstOrNull { it.name.contains("joiner") && it.name.endsWith(".onnx") }
+                ?: return null
+        } else {
+            null
+        }
         return ResolvedModel(
             spec = spec,
             encoderPath = encoder.absolutePath,
             decoderPath = decoder.absolutePath,
+            joinerPath = joiner?.absolutePath,
             tokensPath = tokens.absolutePath,
         )
     }

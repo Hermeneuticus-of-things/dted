@@ -20,7 +20,42 @@ class KeyboardState {
     /** Dacă e true, textul dictat trece prin bara de revizuire înainte de inserare. */
     var reviewBeforeInsert: Boolean = false
 
+    /** Dacă e true, grila QWERTY se pliază într-o bară compactă de dictare ca să vezi aplicația din spate. */
+    var compactVoiceMode: Boolean = false
+
     private var lastShiftTapMs: Long = 0L
+    private var lastSpaceTapMs: Long = 0L
+
+    /** Returnează true dacă al doilea spațiu rapid trebuie convertit în ". ". */
+    fun registerSpaceTap(textBeforeCursor: CharSequence?, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val isDouble = (nowMs - lastSpaceTapMs) in 1L..320L
+        lastSpaceTapMs = nowMs
+        if (!isDouble) return false
+        val before = textBeforeCursor?.toString().orEmpty()
+        return before.length >= 2 && before.endsWith(" ") && before[before.length - 2].isLetterOrDigit()
+    }
+
+    fun numberRow(): List<String> = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+
+    fun longPressAlternate(key: String): String? {
+        val lower = key.lowercase()
+        val alt = when (lower) {
+            "q" -> "1"
+            "w" -> "2"
+            "e" -> "3"
+            "r" -> "4"
+            "t" -> "ț"
+            "y" -> "6"
+            "u" -> "7"
+            "i" -> "î"
+            "o" -> "9"
+            "p" -> "0"
+            "a" -> "ă"
+            "s" -> "ș"
+            else -> null
+        } ?: return null
+        return if (key[0].isUpperCase()) alt.uppercase() else alt
+    }
 
     fun toggleMode() {
         mode = if (mode == Mode.LETTERS) Mode.SYMBOLS else Mode.LETTERS

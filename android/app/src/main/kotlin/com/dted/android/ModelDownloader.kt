@@ -66,7 +66,7 @@ object ModelDownloader {
                                 val entry = tar.nextEntry ?: break
                                 if (entry.isDirectory) continue
                                 val fileName = File(entry.name).name
-                                // Păstrăm doar fișierele int8 ONNX și tokens.txt (economisim sute de MB)
+                                // Păstrăm doar fișierele int8 ONNX (encoder/decoder/joiner) și tokens.txt
                                 val wanted = fileName.endsWith(".int8.onnx") || fileName.endsWith("tokens.txt")
                                 if (!wanted) continue
                                 val outFile = File(targetDir, fileName)

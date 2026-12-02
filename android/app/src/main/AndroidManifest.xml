@@ -26,6 +26,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:label="Setări D&amp;TED" />
+
         <!-- Tastatură nativă Android D&TED (OpenBoard/SwiftKey-style + Whisper local, ZERO Google) -->
         <service
             android:name=".DtedInputMethodService"
