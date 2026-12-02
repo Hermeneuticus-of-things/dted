@@ -150,7 +150,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="eek Whisper Turbo RO Q5_0 (Clasa Desktop · Recomandat)"
+                        android:text="Whisper Turbo Q5_0 (whisper.cpp · beam=5, Recomandat)"
                         android:textColor="@color/dted_text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -158,7 +158,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Modelul românesc 5,4% WER, beam=5 + context continuu (whisper.cpp) · 570 MB"
+                        android:text="Decodare atentă beam=5 + context continuu între fraze (ARM64 NEON) · 547 MB"
                         android:textColor="@color/dted_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
