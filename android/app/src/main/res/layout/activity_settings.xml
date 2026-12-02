@@ -331,19 +331,88 @@
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
-            <CheckBox
-                android:id="@+id/chkHaptic"
+            <!-- 3 sisteme independente de confirmare la tastare: Haptic, Vizual, Sonor -->
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Vibrație ușoară la apăsarea tastelor (haptic)"
+                android:layout_marginTop="8dp"
+                android:text="Confirmarea apăsării (vibrație, efect vizual și sunet — independente)"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCycleHaptic"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Vibrație: Discretă"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnCycleVisualStyle"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Efect: Glow"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/chkSoundFeedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Sunet taste (independent de vibrație și efect vizual)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
-            <CheckBox
-                android:id="@+id/chkVisualFeedback"
+            <TextView
+                android:id="@+id/txtSoundVolumeLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Feedback vizual la atingerea tastelor"
+                android:text="Volum sunet taste: 55%"
+                android:textColor="@color/dted_muted"
+                android:textSize="11sp" />
+
+            <SeekBar
+                android:id="@+id/seekSoundVolume"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="100"
+                android:progress="55" />
+
+            <TextView
+                android:id="@+id/txtLongPressLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Durată apăsare prelungită (diacritice): 260 ms"
+                android:textColor="@color/dted_muted"
+                android:textSize="11sp" />
+
+            <SeekBar
+                android:id="@+id/seekLongPress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="320"
+                android:progress="80" />
+
+            <CheckBox
+                android:id="@+id/chkHighContrast"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mod Contrast Ridicat (accesibilitate · contur vizibil pe taste)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 

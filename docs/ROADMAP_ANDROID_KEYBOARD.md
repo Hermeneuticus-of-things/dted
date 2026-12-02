@@ -20,3 +20,29 @@ Direcția de dezvoltare pentru **D&Ted Keyboard**: o tastatură Android complet�
 ## Nivelul 3 – Experiență premium (LIVRAT)
 - [x] Panou dedicat Cursor/Editare (`← ↑ ↓ →`, `Select. tot`, `Copiază`, `Taie`, `Lipește`, `Editor`, `A−`/`A+` redimensionare rapidă) + Mod `Split` (degete mari).
 - [x] Opțiune accelerare hardware **NNAPI / NPU** cu fallback automat sigur la CPU (6 nuclee pe 8+ cores).
+
+
+---
+
+## Nivelul 4 — Feedback multi-canal, Adaptare contextuală, Accesibilitate & Confidențialitate extinsă (`v0.6.34`+)
+
+### 1. Confirmarea apăsării (3 sisteme complet independente)
+- **Feedback haptic** (`FeedbackManager.HapticLevel`): `Dezactivat`, `Discretă` (10 ms), `Medie` (20 ms), `Puternică` (34 ms), cu reacții distincte pentru tastare, apăsare lungă, selectare diacritică, ștergere și confirmare sugestie (folosind `VibrationEffect.createOneShot` + fallback sistem).
+- **Feedback vizual** (`FeedbackManager.VisualStyle`): `Glow`, `Light Flash`, `Border Highlight`, `Ripple`, `Glass`, `Pop-up Preview` și `Dezactivat` — activ inclusiv la selecția diacriticelor (`A → ă/â`, `I → î`, `S → ș`, `T → ț`).
+- **Feedback sonor**: activare/dezactivare independentă + volum `0–100%` (`AudioManager.playSoundEffect`).
+
+### 2. Adaptare automată la câmpul activ (`EditorInfo`) & Confidențialitate
+- **Telefon / Cifre** → deschide automat `NumPad`.
+- **E-mail** → tasta `,` devine `@`.
+- **URL / Web** → tasta `,` devine `/`.
+- **Enter adaptiv**: `🔍` (Search), `➤` (Send), `→` (Go), `⇥` (Next), `✓` (Done), `↵` (Enter).
+- **Protecție `IME_FLAG_NO_PERSONALIZED_LEARNING`**: tratează automat câmpurile private/parole ca Incognito (fără învățare, fără captare în clipboard).
+
+### 3. Gesturi de editare & Accesibilitate
+- **Glisare spre stânga pe Backspace (`⌫`)**: șterge un cuvânt întreg.
+- **Anulare autocorectare (`↩ original`)**: pastilă rapidă în bara de sugestii imediat după o autocorectură.
+- **Reglaj durată apăsare prelungită** (`180–500 ms`), **Mod Contrast Ridicat**, etichete **TalkBack** (`contentDescription`).
+
+### 4. Următoarele etape de evaluare (Nivelul 5)
+- Evaluare comparativă sistematică vs. SwiftKey / Gboard pe română (viteză, diacritice, glisare cu benchmark dedicat RO, corecții greșite, autonomie).
+- Export/import criptat pentru dicționarul personal & preferințe; teme AMOLED + teme personalizate; dezactivare autocorect per limbă & eliminare individuală cuvinte învățate; detecție automată a limbii în timpul tastării.

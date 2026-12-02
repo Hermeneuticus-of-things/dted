@@ -66,10 +66,83 @@ object DtedPrefs {
     }
 
     fun isHapticEnabled(context: Context): Boolean =
-        prefs(context).getBoolean("ime_haptic", true)
+        getHapticLevel(context) != FeedbackManager.HapticLevel.OFF
 
     fun setHapticEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("ime_haptic", enabled).apply()
+        setHapticLevel(
+            context,
+            if (enabled) FeedbackManager.HapticLevel.LIGHT else FeedbackManager.HapticLevel.OFF,
+        )
+    }
+
+    fun getHapticLevel(context: Context): FeedbackManager.HapticLevel {
+        val raw = prefs(context).getString("ime_haptic_level", null)
+        if (raw != null) {
+            return FeedbackManager.HapticLevel.entries.firstOrNull { it.name == raw }
+                ?: FeedbackManager.HapticLevel.LIGHT
+        }
+        return if (prefs(context).getBoolean("ime_haptic", true)) {
+            FeedbackManager.HapticLevel.LIGHT
+        } else {
+            FeedbackManager.HapticLevel.OFF
+        }
+    }
+
+    fun setHapticLevel(context: Context, level: FeedbackManager.HapticLevel) {
+        prefs(context).edit()
+            .putString("ime_haptic_level", level.name)
+            .putBoolean("ime_haptic", level != FeedbackManager.HapticLevel.OFF)
+            .apply()
+    }
+
+    fun getVisualStyle(context: Context): FeedbackManager.VisualStyle {
+        val raw = prefs(context).getString("ime_visual_style", null)
+        if (raw != null) {
+            return FeedbackManager.VisualStyle.entries.firstOrNull { it.name == raw }
+                ?: FeedbackManager.VisualStyle.GLOW
+        }
+        return if (prefs(context).getBoolean("ime_visual_feedback", true)) {
+            FeedbackManager.VisualStyle.GLOW
+        } else {
+            FeedbackManager.VisualStyle.NONE
+        }
+    }
+
+    fun setVisualStyle(context: Context, style: FeedbackManager.VisualStyle) {
+        prefs(context).edit()
+            .putString("ime_visual_style", style.name)
+            .putBoolean("ime_visual_feedback", style != FeedbackManager.VisualStyle.NONE)
+            .apply()
+    }
+
+    fun isSoundEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_sound_enabled", false)
+
+    fun setSoundEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_sound_enabled", enabled).apply()
+    }
+
+    fun getSoundVolumePercent(context: Context): Int =
+        prefs(context).getInt("ime_sound_volume", 55).coerceIn(0, 100)
+
+    fun setSoundVolumePercent(context: Context, pct: Int) {
+        prefs(context).edit().putInt("ime_sound_volume", pct.coerceIn(0, 100)).apply()
+    }
+
+    /** Durata apăsării prelungite pentru diacritice (180..500 ms, implicit 260 ms). */
+    fun getLongPressDelayMs(context: Context): Long =
+        prefs(context).getLong("ime_long_press_ms", 260L).coerceIn(180L, 500L)
+
+    fun setLongPressDelayMs(context: Context, ms: Long) {
+        prefs(context).edit().putLong("ime_long_press_ms", ms.coerceIn(180L, 500L)).apply()
+    }
+
+    /** Mod Contrast Ridicat (accesibilitate). */
+    fun isHighContrastEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_high_contrast", false)
+
+    fun setHighContrastEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_high_contrast", enabled).apply()
     }
 
     fun isNumberRowEnabled(context: Context): Boolean =

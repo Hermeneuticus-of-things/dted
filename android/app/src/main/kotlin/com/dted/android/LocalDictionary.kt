@@ -156,14 +156,18 @@ object LocalDictionary {
     ): String? {
         val clean = typedWord.trim()
         if (clean.length < 3) return null
-        val pool = learned + baseWordsFor(lang)
+        val base = baseWordsFor(lang)
+        val pool = learned + base
         val lower = clean.lowercase()
-        if (pool.any { it.equals(lower, ignoreCase = true) }) return null
         val norm = stripDiacritics(clean)
-        // Diacritice lipsă (ex. "multumesc" -> "mulțumesc", "romaneste" -> "românește")
-        pool.firstOrNull { stripDiacritics(it) == norm }?.let { match ->
+        // Dacă există exact cuvântul în dicționarul de bază, nu corectăm
+        if (base.any { it.equals(lower, ignoreCase = true) }) return null
+        // Diacritice lipsă față de dicționarul de bază (ex. "buna" -> "bună", "multumesc" -> "mulțumesc")
+        base.firstOrNull { stripDiacritics(it) == norm && !it.equals(lower, ignoreCase = true) }?.let { match ->
             return preserveCase(clean, listOf(match)).first()
         }
+        // Dacă e un cuvânt propriu învățat local (fără variantă cu diacritice în bază), nu îl stricăm
+        if (learned.any { it.equals(lower, ignoreCase = true) }) return null
         // Distanță 1 (ex. "bnua" -> "bună")
         val best = pool.asSequence()
             .filter { abs(it.length - norm.length) <= 1 }
