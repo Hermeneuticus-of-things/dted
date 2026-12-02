@@ -29,7 +29,7 @@ class FloatingBubbleService : Service() {
 
     private lateinit var windowManager: WindowManager
     private var bubbleView: View? = null
-    private var engine: DictationEngine? = null
+    private var engine: LocalWhisperEngine? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,7 +40,7 @@ class FloatingBubbleService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         val prefs = getSharedPreferences("dted_prefs", Context.MODE_PRIVATE)
-        engine = DictationEngine(
+        engine = LocalWhisperEngine(
             context = this,
             onPartial = {},
             onFinal = { raw ->

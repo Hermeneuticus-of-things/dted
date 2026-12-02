@@ -37,7 +37,7 @@ class OfflineEngineSupportTest {
             }
             assertTrue(OfflineModelManager.isModelReady(dir))
 
-            val f = File(modelDir, "tokens.txt")
+            val f = File(modelDir, OfflineModelManager.WHISPER_RO_ONNX.requiredFiles.last())
             val hash = OfflineModelManager.sha256Hex(f)
             assertTrue(OfflineModelManager.verifySha256(f, hash))
             assertFalse(OfflineModelManager.verifySha256(f, "0".repeat(64)))
