@@ -22,6 +22,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Fetch sherpa-onnx 2.0.3 AAR (100% local Whisper ONNX, zero Google)
+        run: |
+          mkdir -p app/libs
+          curl -fsSL -o app/libs/sherpa-onnx-2.0.3.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar
       - name: Gradle permissions
         run: chmod +x gradlew
       - name: Run Android unit tests and assemble APK

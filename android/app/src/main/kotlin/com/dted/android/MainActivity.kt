@@ -8,27 +8,43 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var editor: EditText
     private lateinit var partialText: TextView
     private lateinit var statusText: TextView
+    private lateinit var modelStatusText: TextView
+    private lateinit var modelProgress: ProgressBar
     private lateinit var btnDictate: Button
     private lateinit var btnBubble: Button
-    private lateinit var engine: DictationEngine
+    private lateinit var btnDownloadBase: Button
+    private lateinit var btnDownloadTurbo: Button
+    private lateinit var btnImportUsb: Button
+    private lateinit var engine: LocalWhisperEngine
+
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    @Volatile
+    private var isDownloadingModel: Boolean = false
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -39,6 +55,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    /**
+     * Permite importul fișierelor modelului Whisper ONNX direct de pe telefon / USB
+     * (fără internet): selectezi fișierele encoder*.onnx, decoder*.onnx, *tokens.txt.
+     */
+    private val importModelFilesLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNullOrEmpty()) return@registerForActivityResult
+            importLocalModelUris(uris)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -46,8 +72,13 @@ class MainActivity : AppCompatActivity() {
         editor = findViewById(R.id.editorText)
         partialText = findViewById(R.id.partialText)
         statusText = findViewById(R.id.statusText)
+        modelStatusText = findViewById(R.id.modelStatusText)
+        modelProgress = findViewById(R.id.modelProgress)
         btnDictate = findViewById(R.id.btnDictate)
         btnBubble = findViewById(R.id.btnBubble)
+        btnDownloadBase = findViewById(R.id.btnDownloadBase)
+        btnDownloadTurbo = findViewById(R.id.btnDownloadTurbo)
+        btnImportUsb = findViewById(R.id.btnImportUsb)
 
         val prefs = getSharedPreferences("dted_prefs", Context.MODE_PRIVATE)
         editor.setText(prefs.getString("draft_text", "").orEmpty())
@@ -60,7 +91,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        engine = DictationEngine(
+        engine = LocalWhisperEngine(
             context = this,
             onPartial = { partial ->
                 if (partial.isEmpty()) {
@@ -75,7 +106,7 @@ class MainActivity : AppCompatActivity() {
                 if (RomanianTextProcessor.isUndoCommand(raw)) {
                     undoLastSentence()
                     statusText.text = "Ultima propoziție a fost ștearsă."
-                    return@DictationEngine
+                    return@LocalWhisperEngine
                 }
                 val terms = prefs.getString("terms", "").orEmpty()
                 val cleaned = RomanianTextProcessor.processDictatedChunk(raw, terms)
@@ -95,6 +126,25 @@ class MainActivity : AppCompatActivity() {
             } else {
                 ensureMicAndStart()
             }
+        }
+
+        btnDownloadBase.setOnClickListener { startModelDownload(OfflineModelManager.WHISPER_BASE) }
+        btnDownloadTurbo.setOnClickListener { startModelDownload(OfflineModelManager.WHISPER_TURBO) }
+        btnImportUsb.setOnClickListener {
+            Toast.makeText(
+                this,
+                "Selectează cele 3 fișiere: encoder*.onnx, decoder*.onnx și *tokens.txt",
+                Toast.LENGTH_LONG,
+            ).show()
+            importModelFilesLauncher.launch(arrayOf("*/*"))
+        }
+
+        findViewById<Button>(R.id.btnEnableIme).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        }
+        findViewById<Button>(R.id.btnPickIme).setOnClickListener {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
         }
 
         findViewById<Button>(R.id.btnCopy).setOnClickListener {
@@ -118,18 +168,111 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<Button>(R.id.btnUndoSentence).setOnClickListener {
-            undoLastSentence()
-        }
+        findViewById<Button>(R.id.btnUndoSentence).setOnClickListener { undoLastSentence() }
+        findViewById<Button>(R.id.btnTerms).setOnClickListener { openTermsDialog(prefs) }
+        btnBubble.setOnClickListener { toggleFloatingBubble() }
 
-        findViewById<Button>(R.id.btnTerms).setOnClickListener {
-            openTermsDialog(prefs)
-        }
-
-        btnBubble.setOnClickListener {
-            toggleFloatingBubble()
-        }
+        refreshModelStatus()
         refreshBubbleButton()
+    }
+
+    private fun refreshModelStatus() {
+        val installed = OfflineModelManager.findAnyInstalled(filesDir)
+        if (installed != null) {
+            modelStatusText.text = "✓ Motor local activ: ${installed.spec.label} (100% offline, 0% Google)"
+        } else {
+            modelStatusText.text = "Model local Whisper nedescărcat — alege Base (207 MB), Turbo (563 MB) sau Importă USB."
+        }
+    }
+
+    private fun startModelDownload(spec: OfflineModelManager.ModelSpec) {
+        if (isDownloadingModel) return
+        isDownloadingModel = true
+        setDownloadButtonsEnabled(false)
+        modelProgress.visibility = View.VISIBLE
+        modelProgress.progress = 0
+
+        ioExecutor.execute {
+            try {
+                ModelDownloader.downloadAndExtract(filesDir, spec) { pct, msg ->
+                    runOnUiThread {
+                        modelProgress.progress = pct
+                        modelStatusText.text = msg
+                    }
+                }
+                LocalWhisperEngine.SharedRecognizer.release()
+                runOnUiThread {
+                    modelProgress.visibility = View.GONE
+                    refreshModelStatus()
+                    statusText.text = "Model instalat. Poți dicta 100% offline din aplicație sau tastatură!"
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    modelProgress.visibility = View.GONE
+                    modelStatusText.text = "Eroare descărcare: ${e.message ?: "verifică conexiunea"}"
+                }
+            } finally {
+                isDownloadingModel = false
+                runOnUiThread { setDownloadButtonsEnabled(true) }
+            }
+        }
+    }
+
+    private fun importLocalModelUris(uris: List<Uri>) {
+        if (isDownloadingModel) return
+        isDownloadingModel = true
+        setDownloadButtonsEnabled(false)
+        modelStatusText.text = "Copiez fișierele modelului local…"
+
+        ioExecutor.execute {
+            try {
+                val targetDir = OfflineModelManager.modelDirectory(filesDir, OfflineModelManager.WHISPER_BASE)
+                targetDir.mkdirs()
+                for (uri in uris) {
+                    val name = queryFileName(uri) ?: continue
+                    if (name.endsWith(".onnx") || name.endsWith("tokens.txt")) {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(File(targetDir, name)).use { out ->
+                                input.copyTo(out, bufferSize = 64 * 1024)
+                            }
+                        }
+                    }
+                }
+                LocalWhisperEngine.SharedRecognizer.release()
+                val ok = OfflineModelManager.findAnyInstalled(filesDir) != null
+                runOnUiThread {
+                    refreshModelStatus()
+                    Toast.makeText(
+                        this,
+                        if (ok) "Model local importat cu succes!" else "Lipsesc fișiere (trebuie encoder*.onnx, decoder*.onnx și *tokens.txt).",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    modelStatusText.text = "Eroare import: ${e.message ?: "necunoscută"}"
+                }
+            } finally {
+                isDownloadingModel = false
+                runOnUiThread { setDownloadButtonsEnabled(true) }
+            }
+        }
+    }
+
+    private fun queryFileName(uri: Uri): String? {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) return c.getString(idx)
+            }
+        }
+        return DocumentsContract.getDocumentId(uri)?.substringAfterLast('/')
+    }
+
+    private fun setDownloadButtonsEnabled(enabled: Boolean) {
+        btnDownloadBase.isEnabled = enabled
+        btnDownloadTurbo.isEnabled = enabled
+        btnImportUsb.isEnabled = enabled
     }
 
     private fun ensureMicAndStart() {

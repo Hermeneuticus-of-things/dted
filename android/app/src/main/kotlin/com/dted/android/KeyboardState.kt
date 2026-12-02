@@ -1,0 +1,103 @@
+package com.dted.android
+
+import android.text.InputType
+
+/**
+ * Stare pură (fără dependențe Android UI) pentru tastatura D&TED IME.
+ * Testabilă direct cu JUnit pe JVM.
+ */
+class KeyboardState {
+
+    enum class Mode { LETTERS, SYMBOLS }
+    enum class ShiftState { OFF, ONCE, CAPS_LOCK }
+
+    var mode: Mode = Mode.LETTERS
+        private set
+
+    var shift: ShiftState = ShiftState.ONCE
+        private set
+
+    /** Dacă e true, textul dictat trece prin bara de revizuire înainte de inserare. */
+    var reviewBeforeInsert: Boolean = false
+
+    private var lastShiftTapMs: Long = 0L
+
+    fun toggleMode() {
+        mode = if (mode == Mode.LETTERS) Mode.SYMBOLS else Mode.LETTERS
+    }
+
+    fun onShiftTap(nowMs: Long = System.currentTimeMillis()) {
+        if (mode != Mode.LETTERS) return
+        val isDoubleTap = (nowMs - lastShiftTapMs) in 1L..350L
+        lastShiftTapMs = nowMs
+        shift = when {
+            isDoubleTap -> ShiftState.CAPS_LOCK
+            shift == ShiftState.OFF -> ShiftState.ONCE
+            else -> ShiftState.OFF
+        }
+    }
+
+    fun isUppercase(): Boolean = mode == Mode.LETTERS && shift != ShiftState.OFF
+
+    fun consumeCharacterTyped() {
+        if (shift == ShiftState.ONCE) {
+            shift = ShiftState.OFF
+        }
+    }
+
+    fun setAutoShiftForEmptyOrSentenceEnd(textBeforeCursor: CharSequence?) {
+        if (mode != Mode.LETTERS || shift == ShiftState.CAPS_LOCK) return
+        val s = textBeforeCursor?.toString().orEmpty()
+        val shouldCap = s.isEmpty() || s.endsWith(". ") || s.endsWith("! ") || s.endsWith("? ") || s.endsWith("\n")
+        shift = if (shouldCap) ShiftState.ONCE else ShiftState.OFF
+    }
+
+    fun diacriticsRow(): List<String> {
+        val base = listOf("ă", "â", "î", "ș", "ț", "„", "”")
+        return if (isUppercase()) {
+            base.map { ch -> if (ch == "„" || ch == "”") ch else ch.uppercase() }
+        } else {
+            base
+        }
+    }
+
+    fun rows(): List<List<String>> {
+        if (mode == Mode.SYMBOLS) {
+            return listOf(
+                listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+                listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"),
+                listOf("*", "\"", "'", ":", ";", "!", "?", "_", "="),
+            )
+        }
+        val raw = listOf(
+            listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+            listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+            listOf("z", "x", "c", "v", "b", "n", "m"),
+        )
+        return if (isUppercase()) {
+            raw.map { row -> row.map { it.uppercase() } }
+        } else {
+            raw
+        }
+    }
+
+    companion object {
+        /**
+         * Detectează câmpurile de parolă / PIN unde dictarea vocală trebuie blocată
+         * automat pentru confidențialitate.
+         */
+        fun isPasswordInputType(inputType: Int): Boolean {
+            val klass = inputType and InputType.TYPE_MASK_CLASS
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            if (klass == InputType.TYPE_CLASS_TEXT) {
+                return variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            }
+            if (klass == InputType.TYPE_CLASS_NUMBER) {
+                return variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            }
+            return false
+        }
+    }
+}
