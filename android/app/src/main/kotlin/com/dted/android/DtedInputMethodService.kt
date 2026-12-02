@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
@@ -19,7 +20,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -54,7 +57,14 @@ class DtedInputMethodService : InputMethodService() {
     private var lettersFrame: View? = null
     private var glideOverlay: GlideOverlayView? = null
 
+    private var toolbarRow: View? = null
     private var keyDtedMic: TextView? = null
+    private var keyRow4Mic: TextView? = null
+    private var keyEmojiBtn: TextView? = null
+    private var keyClipboardBtn: TextView? = null
+    private var keyCursorBtn: TextView? = null
+    private var keyNumpadBtn: TextView? = null
+    private var keyUndoBtn: TextView? = null
     private var keyLang: TextView? = null
     private var keySpace: TextView? = null
     private var reviewBar: View? = null
@@ -77,9 +87,31 @@ class DtedInputMethodService : InputMethodService() {
     private var composingNeedsSpace: Boolean = false
 
     // Referințe in-place pentru actualizare rapidă de Shift FĂRĂ removeAllViews()!
-    private val letterKeyBindings = mutableListOf<Pair<TextView, String>>() // TextView -> base lowercase char
+    private val letterKeyBindings = mutableListOf<Triple<TextView, String, TextView?>>() // Main TV, base char, corner hint TV
     private val diacriticKeyBindings = mutableListOf<Pair<TextView, String>>()
     private var shiftKeyView: TextView? = null
+
+    // Popup contextual pentru diacritice prin apăsare prelungită + glisare (A -> ă, â; I -> î; S -> ș; T -> ț)
+    private var diacriticPopup: PopupWindow? = null
+    private var popupVariants: List<String> = emptyList()
+    private var popupOptionViews: List<TextView> = emptyList()
+    private var popupSelectedIndex: Int = 0
+    private var popupAnchorRawX: Float = 0f
+    private var pendingLongPressRunnable: Runnable? = null
+
+    // Ascultător live pe SharedPreferences: orice schimbare din Setări se aplică IMEDIAT, fără repornire!
+    private val livePrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        mainHandler.post {
+            if (rootView != null) {
+                syncPreferencesToState()
+                applyToolbarAndRowConfig()
+                updateLanguageUi()
+                updateCompactModeVisibility()
+                updateSuggestions()
+                rebuildKeys()
+            }
+        }
+    }
 
     // Glide Typing state
     private val glidePoints = mutableListOf<GlideTypingEngine.Point>()
@@ -95,6 +127,7 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        DtedPrefs.prefs(this).registerOnSharedPreferenceChangeListener(livePrefsListener)
         engine = LocalWhisperEngine(
             context = this,
             onPartial = { raw ->
@@ -167,7 +200,14 @@ class DtedInputMethodService : InputMethodService() {
         lettersFrame = view.findViewById(R.id.lettersFrame)
         glideOverlay = view.findViewById(R.id.glideOverlay)
 
+        toolbarRow = view.findViewById(R.id.toolbarRow)
         keyDtedMic = view.findViewById(R.id.keyDtedMic)
+        keyRow4Mic = view.findViewById(R.id.keyRow4Mic)
+        keyEmojiBtn = view.findViewById(R.id.keyEmojiPanel)
+        keyClipboardBtn = view.findViewById(R.id.keyClipboardPanel)
+        keyCursorBtn = view.findViewById(R.id.keyCursorPanel)
+        keyNumpadBtn = view.findViewById(R.id.keyNumpadToggle)
+        keyUndoBtn = view.findViewById(R.id.keyUndoPhrase)
         keyLang = view.findViewById(R.id.keyLang)
         keySpace = view.findViewById(R.id.keySpace)
         reviewBar = view.findViewById(R.id.reviewBar)
@@ -191,10 +231,11 @@ class DtedInputMethodService : InputMethodService() {
         btnCompactSend?.setOnClickListener { handleEnter() }
         view.findViewById<TextView>(R.id.btnCompactSwitchIme).setOnClickListener { showImePicker() }
 
-        // Bara minimalistă stil SwiftKey
+        // Bara minimalistă stil SwiftKey + buton permanent 🎤 pe rândul 4 când bara e ascunsă
         keyDtedMic?.setOnClickListener { onDtedMicTapped() }
+        keyRow4Mic?.setOnClickListener { onDtedMicTapped() }
         view.findViewById<TextView>(R.id.keySettings).setOnClickListener { openSettingsFromIme() }
-        view.findViewById<TextView>(R.id.keyUndoPhrase).setOnClickListener { undoLastPhrase() }
+        keyUndoBtn?.setOnClickListener { undoLastPhrase() }
         view.findViewById<TextView>(R.id.keySwitchIme).setOnClickListener { showImePicker() }
 
         keyLang?.setOnClickListener {
@@ -204,17 +245,17 @@ class DtedInputMethodService : InputMethodService() {
             updateLanguageUi()
             scheduleRebuildKeys()
         }
-        view.findViewById<TextView>(R.id.keyEmojiPanel).setOnClickListener {
+        keyEmojiBtn?.setOnClickListener {
             toggleAuxPanel(AuxPanelType.EMOJI)
         }
-        view.findViewById<TextView>(R.id.keyClipboardPanel).setOnClickListener {
+        keyClipboardBtn?.setOnClickListener {
             syncSystemClipboardToStore()
             toggleAuxPanel(AuxPanelType.CLIPBOARD)
         }
-        view.findViewById<TextView>(R.id.keyCursorPanel).setOnClickListener {
+        keyCursorBtn?.setOnClickListener {
             toggleAuxPanel(AuxPanelType.CURSOR)
         }
-        view.findViewById<TextView>(R.id.keyNumpadToggle).setOnClickListener {
+        keyNumpadBtn?.setOnClickListener {
             toggleAuxPanel(AuxPanelType.NUMPAD)
         }
 
@@ -272,6 +313,7 @@ class DtedInputMethodService : InputMethodService() {
         }
 
         syncPreferencesToState()
+        applyToolbarAndRowConfig()
         updateLanguageUi()
         updateCompactModeVisibility()
         updateMicVisual(engine?.isListening == true, 0)
@@ -281,7 +323,9 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        activeAuxPanel = AuxPanelType.NONE
         syncPreferencesToState()
+        applyToolbarAndRowConfig()
         isPasswordField = KeyboardState.isPasswordInputType(info?.inputType ?: 0)
         if (isPasswordField) {
             state.compactVoiceMode = false
@@ -300,12 +344,27 @@ class DtedInputMethodService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         mainHandler.removeCallbacks(backspaceRepeater)
+        cancelPendingLongPress()
+        dismissDiacriticPopup()
         hasLiveComposing = false
         composingNeedsSpace = false
         if (engine?.isListening == true) {
             engine?.stop()
         }
         super.onFinishInputView(finishingInput)
+    }
+
+    private fun applyToolbarAndRowConfig() {
+        val showToolbar = DtedPrefs.isToolbarEnabled(this)
+        toolbarRow?.visibility = if (showToolbar) View.VISIBLE else View.GONE
+        // INVARIANT: Dictarea D&Ted rămâne PERMANENT accesibilă chiar dacă bara superioară este ascunsă!
+        keyRow4Mic?.visibility = if (showToolbar) View.GONE else View.VISIBLE
+
+        keyEmojiBtn?.visibility = if (DtedPrefs.isToolbarEmojiEnabled(this)) View.VISIBLE else View.GONE
+        keyClipboardBtn?.visibility = if (DtedPrefs.isToolbarClipboardEnabled(this)) View.VISIBLE else View.GONE
+        keyCursorBtn?.visibility = if (DtedPrefs.isToolbarCursorEnabled(this)) View.VISIBLE else View.GONE
+        keyNumpadBtn?.visibility = if (DtedPrefs.isToolbarNumpadEnabled(this)) View.VISIBLE else View.GONE
+        keyUndoBtn?.visibility = if (DtedPrefs.isToolbarUndoEnabled(this)) View.VISIBLE else View.GONE
     }
 
     private fun syncPreferencesToState() {
@@ -615,8 +674,8 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun updateSuggestions() {
         val bar = suggestionsBar ?: return
-        // Păstrăm suggestionsBar MEREU vizibilă (înălțime fixă 34dp) ca bara de instrumente să NU sară niciodată!
-        if (state.compactVoiceMode) {
+        // Respectă preferința independentă a utilizatorului; când e activă, păstrează 34dp fix (zero salt!)
+        if (state.compactVoiceMode || !DtedPrefs.isSuggestionsBarEnabled(this)) {
             bar.visibility = View.GONE
             return
         }
@@ -761,12 +820,14 @@ class DtedInputMethodService : InputMethodService() {
         rootView?.post { rebuildKeys() }
     }
 
-    /** Actualizează literele și Shift IN-PLACE, FĂRĂ removeAllViews() (zero lag, zero drop de atingeri!). */
+    /** Actualizează literele, indiciile de diacritice și Shift IN-PLACE, FĂRĂ removeAllViews(). */
     private fun updateKeyLabelsInPlace() {
         if (state.mode != KeyboardState.Mode.LETTERS) return
         val upper = state.isUppercase()
-        for ((tv, base) in letterKeyBindings) {
-            tv.text = if (upper) base.uppercase() else base
+        for ((tv, base, hintTv) in letterKeyBindings) {
+            val shown = if (upper) base.uppercase() else base
+            tv.text = shown
+            hintTv?.text = state.keyCornerHint(shown).orEmpty()
         }
         for ((tv, base) in diacriticKeyBindings) {
             tv.text = if (upper && base != "„" && base != "”") base.uppercase() else base
@@ -945,7 +1006,7 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun updateMicVisual(listening: Boolean, elapsedSec: Int) {
         val timeText = "%d:%02d".format(elapsedSec / 60, elapsedSec % 60)
-        keyDtedMic?.let { btn ->
+        for (btn in listOfNotNull(keyDtedMic, keyRow4Mic)) {
             if (listening) {
                 btn.text = "■ $timeText"
                 btn.setBackgroundResource(R.drawable.bg_key_danger)
@@ -1024,7 +1085,7 @@ class DtedInputMethodService : InputMethodService() {
             }
         }
 
-        val showDiac = state.shouldShowDiacriticsRow()
+        val showDiac = state.shouldShowDiacriticsRow(DtedPrefs.isDiacriticsRowEnabled(this))
         diacRow.visibility = if (showDiac) View.VISIBLE else View.GONE
         if (showDiac) {
             for (ch in state.diacriticsRow()) {
@@ -1096,86 +1157,285 @@ class DtedInputMethodService : InputMethodService() {
                 val spacer = View(this)
                 rowLayout.addView(spacer, LinearLayout.LayoutParams(dp(36), LinearLayout.LayoutParams.MATCH_PARENT))
             }
-            val tv = makeLetterKeyView(ch, textSp, state.longPressAlternate(ch))
-            rowLayout.addView(tv)
+            val keyView = makeLetterKeyView(ch, textSp)
+            rowLayout.addView(keyView)
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun makeLetterKeyView(label: String, textSp: Float, longPressAlt: String?): TextView {
-        var tvRef: TextView? = null
-        val tv = makeKeyView(label, 1f, isAction = false, textSp = textSp, longPressAlt = longPressAlt) {
-            commitChar(tvRef?.text?.toString() ?: label)
+    private fun makeLetterKeyView(label: String, textSp: Float): View {
+        val marginPx = dp(2)
+        val isLetterMode = state.mode == KeyboardState.Mode.LETTERS && label.length == 1 && label[0].isLetter()
+        val cornerHint = if (isLetterMode) state.keyCornerHint(label) else null
+
+        val mainTv = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp)
+            setTextColor(ContextCompat.getColor(context, R.color.dted_text))
         }
-        tvRef = tv
-        if (state.mode == KeyboardState.Mode.LETTERS && label.length == 1 && label[0].isLetter()) {
+
+        val container: View
+        var hintTv: TextView? = null
+        if (cornerHint != null) {
+            val frame = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    setMargins(marginPx, marginPx, marginPx, marginPx)
+                }
+                setBackgroundResource(R.drawable.bg_key_normal)
+            }
+            frame.addView(
+                mainTv,
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+            )
+            hintTv = TextView(this).apply {
+                text = cornerHint
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                setTextColor(ContextCompat.getColor(context, R.color.dted_muted))
+                setPadding(0, dp(2), dp(4), 0)
+            }
+            frame.addView(
+                hintTv,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.END,
+                ),
+            )
+            container = frame
+        } else {
+            mainTv.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                setMargins(marginPx, marginPx, marginPx, marginPx)
+            }
+            mainTv.setBackgroundResource(R.drawable.bg_key_normal)
+            container = mainTv
+        }
+
+        if (isLetterMode) {
             val base = label.lowercase()
-            letterKeyBindings.add(tv to base)
-            tv.tag = base[0]
-            // Suport fluid Glide Typing: prag >= 48dp ca tap-urile rapide să NU fie deturnate niciodată!
-            tv.setOnTouchListener { v, event ->
-                if (!DtedPrefs.isGlideEnabled(this) || isPasswordField) return@setOnTouchListener false
-                val frame = lettersFrame ?: return@setOnTouchListener false
+            letterKeyBindings.add(Triple(mainTv, base, hintTv))
+            container.tag = base[0]
+        }
+
+        var downRawX = 0f
+        var downRawY = 0f
+        var popupOpened = false
+
+        container.setOnTouchListener { v, event ->
+            val frame = lettersFrame
+            val glideEnabled = isLetterMode && DtedPrefs.isGlideEnabled(this) && !isPasswordField && frame != null
+            var fx = 0f
+            var fy = 0f
+            if (glideEnabled && frame != null) {
                 val locKey = IntArray(2)
                 val locFrame = IntArray(2)
                 v.getLocationOnScreen(locKey)
                 frame.getLocationOnScreen(locFrame)
-                val fx = (locKey[0] - locFrame[0]) + event.x
-                val fy = (locKey[1] - locFrame[1]) + event.y
+                fx = (locKey[0] - locFrame[0]) + event.x
+                fy = (locKey[1] - locFrame[1]) + event.y
+            }
 
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    popupOpened = false
+                    isGliding = false
+                    if (DtedPrefs.isVisualKeyFeedbackEnabled(this)) {
+                        v.alpha = 0.72f
+                    }
+                    if (glideEnabled) {
                         glidePoints.clear()
                         glidePoints.add(GlideTypingEngine.Point(fx, fy))
-                        isGliding = false
-                        false
                     }
-                    MotionEvent.ACTION_MOVE -> {
-                        val first = glidePoints.firstOrNull()
-                        if (first != null && hypot((fx - first.x).toDouble(), (fy - first.y).toDouble()) > dp(48)) {
-                            isGliding = true
-                        }
-                        if (isGliding) {
-                            glidePoints.add(GlideTypingEngine.Point(fx, fy))
-                            glideOverlay?.updateTrail(glidePoints)
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        if (isGliding) {
-                            glideOverlay?.clearTrail()
-                            val matches = GlideTypingEngine.recognize(
-                                rawPath = glidePoints.toList(),
-                                keyCenters = keyCenterMap,
-                                lang = state.language,
-                                learned = LocalDictionary.getLearnedWords(this),
-                                limit = 3,
-                            )
-                            glidePoints.clear()
-                            isGliding = false
-                            if (matches.isNotEmpty()) {
-                                val top = if (state.isUppercase()) {
-                                    matches.first().replaceFirstChar { it.uppercase() }
-                                } else {
-                                    matches.first()
-                                }
-                                commitDictatedText(top)
-                                currentInputConnection?.commitText(" ", 1)
-                                showGlideAlternatives(matches)
+                    cancelPendingLongPress()
+                    val currentLabel = mainTv.text.toString()
+                    val variants = state.longPressVariants(currentLabel)
+                    if (variants.isNotEmpty()) {
+                        val trigger = Runnable {
+                            if (!isGliding) {
+                                popupOpened = true
+                                haptic(v)
+                                showDiacriticPopup(v, variants, downRawX)
                             }
-                            true
-                        } else {
-                            glidePoints.clear()
-                            false
                         }
+                        pendingLongPressRunnable = trigger
+                        mainHandler.postDelayed(trigger, 260L)
                     }
-                    else -> false
+                    true
                 }
+                MotionEvent.ACTION_MOVE -> {
+                    if (popupOpened) {
+                        updateDiacriticPopupSelection(v, event.rawX)
+                        return@setOnTouchListener true
+                    }
+                    val moveDist = hypot((event.rawX - downRawX).toDouble(), (event.rawY - downRawY).toDouble())
+                    if (glideEnabled && moveDist > dp(48)) {
+                        cancelPendingLongPress()
+                        isGliding = true
+                    } else if (moveDist > dp(34)) {
+                        cancelPendingLongPress()
+                    }
+                    if (isGliding) {
+                        glidePoints.add(GlideTypingEngine.Point(fx, fy))
+                        glideOverlay?.updateTrail(glidePoints)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.alpha = 1.0f
+                    cancelPendingLongPress()
+                    if (popupOpened) {
+                        val chosen = popupVariants.getOrNull(popupSelectedIndex)
+                        dismissDiacriticPopup()
+                        popupOpened = false
+                        if (!chosen.isNullOrEmpty()) {
+                            haptic(v)
+                            commitChar(chosen)
+                        }
+                    } else if (isGliding) {
+                        glideOverlay?.clearTrail()
+                        val matches = GlideTypingEngine.recognize(
+                            rawPath = glidePoints.toList(),
+                            keyCenters = keyCenterMap,
+                            lang = state.language,
+                            learned = LocalDictionary.getLearnedWords(this),
+                            limit = 3,
+                        )
+                        glidePoints.clear()
+                        isGliding = false
+                        if (matches.isNotEmpty()) {
+                            val top = if (state.isUppercase()) {
+                                matches.first().replaceFirstChar { it.uppercase() }
+                            } else {
+                                matches.first()
+                            }
+                            commitDictatedText(top)
+                            currentInputConnection?.commitText(" ", 1)
+                            showGlideAlternatives(matches)
+                        }
+                    } else {
+                        glidePoints.clear()
+                        haptic(v)
+                        commitChar(mainTv.text.toString())
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    v.alpha = 1.0f
+                    cancelPendingLongPress()
+                    dismissDiacriticPopup()
+                    popupOpened = false
+                    if (isGliding) {
+                        glideOverlay?.clearTrail()
+                        glidePoints.clear()
+                        isGliding = false
+                    }
+                    true
+                }
+                else -> false
             }
         }
-        return tv
+        return container
+    }
+
+    private fun cancelPendingLongPress() {
+        pendingLongPressRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingLongPressRunnable = null
+    }
+
+    private fun showDiacriticPopup(anchor: View, variants: List<String>, startRawX: Float) {
+        dismissDiacriticPopup()
+        popupVariants = variants
+        popupSelectedIndex = 0
+        popupAnchorRawX = startRawX
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundResource(R.drawable.bg_editor_paper)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            elevation = dp(8).toFloat()
+        }
+        val pills = mutableListOf<TextView>()
+        val pillW = dp(44)
+        val pillH = dp(44)
+        for ((idx, ch) in variants.withIndex()) {
+            val tv = TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(pillW, pillH).apply {
+                    setMargins(dp(2), 0, dp(2), 0)
+                }
+                text = ch
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                setTypeface(null, Typeface.BOLD)
+            }
+            applyPopupPillStyle(tv, selected = idx == 0)
+            pills.add(tv)
+            row.addView(tv)
+        }
+        popupOptionViews = pills
+
+        val popup = PopupWindow(
+            row,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            false,
+        ).apply {
+            isTouchable = false
+            isClippingEnabled = true
+        }
+        row.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val popupW = row.measuredWidth
+        val popupH = row.measuredHeight
+        val loc = IntArray(2)
+        anchor.getLocationInWindow(loc)
+        val screenW = resources.displayMetrics.widthPixels
+        val targetX = (loc[0] + (anchor.width - popupW) / 2).coerceIn(dp(6), (screenW - popupW - dp(6)).coerceAtLeast(dp(6)))
+        val targetY = (loc[1] - popupH - dp(8)).coerceAtLeast(dp(6))
+        try {
+            popup.showAtLocation(rootView ?: anchor, Gravity.NO_GRAVITY, targetX, targetY)
+            diacriticPopup = popup
+        } catch (e: Exception) {
+            Log.w("DtedIME", "Popup show skipped: ${e.message}")
+        }
+    }
+
+    private fun updateDiacriticPopupSelection(v: View, currentRawX: Float) {
+        if (popupVariants.size <= 1) return
+        val stepPx = dp(38).toFloat().coerceAtLeast(36f)
+        val deltaSteps = ((currentRawX - popupAnchorRawX) / stepPx).toInt()
+        val newIdx = deltaSteps.coerceIn(0, popupVariants.lastIndex)
+        if (newIdx != popupSelectedIndex) {
+            popupSelectedIndex = newIdx
+            haptic(v)
+            popupOptionViews.forEachIndexed { idx, tv ->
+                applyPopupPillStyle(tv, selected = idx == popupSelectedIndex)
+            }
+        }
+    }
+
+    private fun applyPopupPillStyle(tv: TextView, selected: Boolean) {
+        if (selected) {
+            tv.setBackgroundResource(R.drawable.bg_key_accent)
+            tv.setTextColor(ContextCompat.getColor(this, R.color.dted_on_accent))
+        } else {
+            tv.setBackgroundResource(R.drawable.bg_key_normal)
+            tv.setTextColor(ContextCompat.getColor(this, R.color.dted_text))
+        }
+    }
+
+    private fun dismissDiacriticPopup() {
+        try {
+            diacriticPopup?.dismiss()
+        } catch (_: Exception) {
+        }
+        diacriticPopup = null
+        popupVariants = emptyList()
+        popupOptionViews = emptyList()
+        popupSelectedIndex = 0
     }
 
     private fun showGlideAlternatives(matches: List<String>) {
@@ -1256,7 +1516,10 @@ class DtedInputMethodService : InputMethodService() {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 
     override fun onDestroy() {
+        DtedPrefs.prefs(this).unregisterOnSharedPreferenceChangeListener(livePrefsListener)
         mainHandler.removeCallbacks(backspaceRepeater)
+        cancelPendingLongPress()
+        dismissDiacriticPopup()
         engine?.stop()
         super.onDestroy()
     }

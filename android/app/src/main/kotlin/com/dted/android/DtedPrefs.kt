@@ -64,6 +64,132 @@ object DtedPrefs {
         prefs(context).edit().putBoolean("ime_number_row", enabled).apply()
     }
 
+    /** Rând separat de diacritice (OPȚIONAL, implicit dezactivat — diacriticele sunt direct pe A/I/S/T!). */
+    fun isDiacriticsRowEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_diacritics_row", false)
+
+    fun setDiacriticsRowEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_diacritics_row", enabled).apply()
+    }
+
+    /** Bara de sugestii/predicții (opțională și independentă). */
+    fun isSuggestionsBarEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_show_suggestions", true)
+
+    fun setSuggestionsBarEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_show_suggestions", enabled).apply()
+    }
+
+    /** Bara de instrumente de deasupra literelor (opțională — butonul 🎤 rămâne permanent accesibil!). */
+    fun isToolbarEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_show_toolbar", true)
+
+    fun setToolbarEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_show_toolbar", enabled).apply()
+    }
+
+    fun isToolbarEmojiEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_tb_emoji", true)
+
+    fun setToolbarEmojiEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_tb_emoji", enabled).apply()
+    }
+
+    fun isToolbarClipboardEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_tb_clipboard", true)
+
+    fun setToolbarClipboardEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_tb_clipboard", enabled).apply()
+    }
+
+    fun isToolbarCursorEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_tb_cursor", true)
+
+    fun setToolbarCursorEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_tb_cursor", enabled).apply()
+    }
+
+    fun isToolbarNumpadEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_tb_numpad", true)
+
+    fun setToolbarNumpadEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_tb_numpad", enabled).apply()
+    }
+
+    fun isToolbarUndoEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_tb_undo", true)
+
+    fun setToolbarUndoEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_tb_undo", enabled).apply()
+    }
+
+    /** Feedback vizual discret la apăsarea tastelor (configurabil). */
+    fun isVisualKeyFeedbackEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ime_visual_feedback", true)
+
+    fun setVisualKeyFeedbackEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ime_visual_feedback", enabled).apply()
+    }
+
+    fun getErgonomicPreset(context: Context): KeyboardState.ErgonomicPreset {
+        val raw = prefs(context).getString("ime_preset", KeyboardState.ErgonomicPreset.CUSTOM.name)
+        return KeyboardState.ErgonomicPreset.entries.firstOrNull { it.name == raw }
+            ?: KeyboardState.ErgonomicPreset.CUSTOM
+    }
+
+    fun setErgonomicPresetLabel(context: Context, preset: KeyboardState.ErgonomicPreset) {
+        prefs(context).edit().putString("ime_preset", preset.name).apply()
+    }
+
+    /** Aplică instant unul dintre preseturile ergonomice (Simplă / Completă / O mână / Compactă). */
+    fun applyErgonomicPreset(context: Context, preset: KeyboardState.ErgonomicPreset) {
+        val ed = prefs(context).edit().putString("ime_preset", preset.name)
+        when (preset) {
+            KeyboardState.ErgonomicPreset.SIMPLE -> {
+                ed.putBoolean("ime_number_row", false)
+                    .putBoolean("ime_diacritics_row", false)
+                    .putBoolean("ime_show_suggestions", false)
+                    .putBoolean("ime_show_toolbar", false)
+                    .putInt("ime_scale_pct", 100)
+                    .putString("ime_view_mode", KeyboardState.ViewMode.FULL.name)
+            }
+            KeyboardState.ErgonomicPreset.FULL -> {
+                ed.putBoolean("ime_number_row", true)
+                    .putBoolean("ime_diacritics_row", false)
+                    .putBoolean("ime_show_suggestions", true)
+                    .putBoolean("ime_show_toolbar", true)
+                    .putBoolean("ime_tb_emoji", true)
+                    .putBoolean("ime_tb_clipboard", true)
+                    .putBoolean("ime_tb_cursor", true)
+                    .putBoolean("ime_tb_numpad", true)
+                    .putBoolean("ime_tb_undo", true)
+                    .putInt("ime_scale_pct", 100)
+                    .putString("ime_view_mode", KeyboardState.ViewMode.FULL.name)
+            }
+            KeyboardState.ErgonomicPreset.ONE_HANDED -> {
+                ed.putBoolean("ime_number_row", false)
+                    .putBoolean("ime_diacritics_row", false)
+                    .putBoolean("ime_show_suggestions", true)
+                    .putBoolean("ime_show_toolbar", true)
+                    .putInt("ime_scale_pct", 95)
+                    .putString("ime_view_mode", KeyboardState.ViewMode.ONE_HANDED_RIGHT.name)
+            }
+            KeyboardState.ErgonomicPreset.COMPACT -> {
+                ed.putBoolean("ime_number_row", false)
+                    .putBoolean("ime_diacritics_row", false)
+                    .putBoolean("ime_show_suggestions", true)
+                    .putBoolean("ime_show_toolbar", true)
+                    .putBoolean("ime_tb_undo", false)
+                    .putInt("ime_scale_pct", 85)
+                    .putString("ime_view_mode", KeyboardState.ViewMode.FULL.name)
+            }
+            KeyboardState.ErgonomicPreset.CUSTOM -> {
+                // Păstrează setările individuale curente
+            }
+        }
+        ed.apply()
+    }
+
     fun isIncognito(context: Context): Boolean =
         prefs(context).getBoolean("ime_incognito", false)
 

@@ -115,8 +115,8 @@ def main() -> int:
     key_pos[" "] = (int(W * 0.50), 2295)
     key_pos["BS"] = (int((9.17 / 9.9) * W), 2170)
 
-    # Bara de instrumente (8 butoane egale pe ~930px + Mic 140px):
-    tb_y = 1565
+    # Bara de instrumente (fără rând separat de diacritice implicit -> y ≈ 1670):
+    tb_y = 1670
     tb_w = (W - 145) / 8.0
     tb_lang = (int(0.5 * tb_w), tb_y)
     tb_emoji = (int(1.5 * tb_w), tb_y)
@@ -124,6 +124,10 @@ def main() -> int:
     tb_cursor = (int(3.5 * tb_w), tb_y)
     tb_numpad = (int(4.5 * tb_w), tb_y)
     tb_mic = (W - 72, tb_y)
+
+    def long_press(x: int, y: int, dx: int = 0, duration_ms: int = 480) -> None:
+        adb("shell", "input", "swipe", str(x), str(y), str(x + dx), str(y), str(duration_ms))
+        time.sleep(0.25)
 
     def type_str(s: str) -> None:
         for ch in s.lower():
@@ -197,26 +201,41 @@ def main() -> int:
     tap(int(W * 0.88), 1765, 0.4)   # ABC din Cursor
     print("[TEST 9 - Panou Cursor & Vector Resize] OK")
 
-    # TEST 10: Comutare limbi RO -> FR -> EN -> RO
+    # TEST 10: Diacritice direct pe litere (apăsare lungă + glisare: a->ă, a+slide->â, s->ș, t->ț)
+    ax, ay = key_pos["a"]
+    sx, sy = key_pos["s"]
+    tx, ty = key_pos["t"]
+    long_press(ax, ay, dx=0, duration_ms=460)     # ă
+    long_press(ax, ay, dx=155, duration_ms=560)   # â (glisare dreapta!)
+    long_press(sx, sy, dx=0, duration_ms=460)     # ș
+    long_press(tx, ty, dx=0, duration_ms=460)     # ț
+    time.sleep(0.35)
+    txt10 = get_editor_text(dump_ui())
+    print(f"[TEST 10 - Diacritice long-press + slide] Editor='{txt10}'")
+    assert "ă" in txt10.lower() and "ș" in txt10.lower() and "ț" in txt10.lower(), (
+        f"Diacriticele long-press pe A/S/T au eșuat! Primit: {txt10!r}"
+    )
+
+    # TEST 11: Comutare limbi RO -> FR -> EN -> RO
     for _ in range(3):
         tap(*tb_lang, 0.3)
-    print("[TEST 10 - Comutare limbi RO/FR/EN] OK")
+    print("[TEST 11 - Comutare limbi RO/FR/EN] OK")
 
-    # TEST 11: Dictare (🎤) -> verificare status live + singleton (1 singur motor) + oprire curată
+    # TEST 12: Dictare (🎤) -> verificare status live + singleton (1 singur motor) + oprire curată
     tap(*tb_mic, 1.5)
     adb("shell", "screencap", "-p", "/sdcard/dted_dictate_live.png")
     tap(350, 2260, 1.0)
     eng_logs = adb("logcat", "-d", "-s", "DtedEngine:V")
     starts = [ln for ln in eng_logs.splitlines() if "start() model=" in ln]
-    print(f"[TEST 11 - Dictare & Singleton] starts={len(starts)}")
+    print(f"[TEST 12 - Dictare & Singleton] starts={len(starts)}")
     assert len(starts) == 1, f"Așteptat exact 1 pornire motor, găsit {len(starts)}:\n{eng_logs}"
 
-    # TEST 12: ZERO crash-uri AndroidRuntime
+    # TEST 13: ZERO crash-uri AndroidRuntime
     crashes = adb("logcat", "-d", "-s", "AndroidRuntime:E").strip()
-    print(f"[TEST 12 - Crash check] AndroidRuntime:E len={len(crashes)}")
+    print(f"[TEST 13 - Crash check] AndroidRuntime:E len={len(crashes)}")
     assert "FATAL EXCEPTION" not in crashes, f"CRASH DETECTAT:\n{crashes}"
 
-    print("=== TOATE CELE 12 TESTE E2E PE TELEFON AU TRECUT 100% VERDE! ===")
+    print("=== TOATE CELE 13 TESTE E2E PE TELEFON AU TRECUT 100% VERDE! ===")
     return 0
 
 
