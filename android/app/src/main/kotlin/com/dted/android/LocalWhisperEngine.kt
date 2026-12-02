@@ -13,7 +13,6 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
-import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
@@ -620,14 +619,6 @@ class LocalWhisperEngine(
                 val modelConfig = when (resolved.spec.kind) {
                     OfflineModelManager.ModelKind.WHISPER_CPP_GGML ->
                         throw IllegalStateException("Modelele GGML rulează prin WhisperCppBridge, nu sherpa-onnx.")
-                    OfflineModelManager.ModelKind.NEMO_CTC -> OfflineModelConfig(
-                        nemo = OfflineNemoEncDecCtcModelConfig(
-                            model = resolved.encoderPath,
-                        ),
-                        tokens = resolved.tokensPath,
-                        numThreads = threads,
-                        provider = provider,
-                    )
                     OfflineModelManager.ModelKind.NEMO_TRANSDUCER -> OfflineModelConfig(
                         transducer = OfflineTransducerModelConfig(
                             encoder = resolved.encoderPath,

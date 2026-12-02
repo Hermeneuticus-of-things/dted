@@ -205,6 +205,7 @@ def main() -> int:
         "shell",
         "am",
         "start",
+        "-S",
         "-W",
         "-n",
         "com.dted.android/.KeyboardLabActivity",

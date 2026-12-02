@@ -174,11 +174,11 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- SpeD Parakeet RO 110M (UPB 2.600h română, FP32, Apache 2.0) -->
+            <!-- BuzzASR Romanian Q5_0 (Fine-tuned RO EMNLP 2026 · whisper.cpp beam=5) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -191,7 +191,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="SpeD Parakeet RO 110M (UPB · 2.600h română, FP32)"
+                        android:text="BuzzASR Romanian Q5_0 (Fine-tuned RO · precizie maximă)"
                         android:textColor="@color/dted_text"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -199,19 +199,19 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Antrenat exclusiv pe română la Politehnica București, fără cuantizare int8 · 453 MB"
+                        android:text="Whisper Large-v3 antrenat dedicat pe română (EMNLP 2026, beam=5) · 1031 MB"
                         android:textColor="@color/dted_muted"
                         android:textSize="11sp" />
                 </LinearLayout>
 
                 <Button
-                    android:id="@+id/btnModelSpedRo"
+                    android:id="@+id/btnModelBuzzRo"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:backgroundTint="@color/dted_accent"
                     android:minHeight="36dp"
                     android:text="Descarcă"
-                    android:textColor="@color/dted_on_accent"
+                    android:textColor="@color/dted_text"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -288,47 +288,6 @@
 
                 <Button
                     android:id="@+id/btnModelParakeet"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="36dp"
-                    android:text="Descarcă"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <!-- Whisper Base RO -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Whisper Base RO"
-                        android:textColor="@color/dted_text"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Compact și ușor · 207 MB"
-                        android:textColor="@color/dted_muted"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <Button
-                    android:id="@+id/btnModelBase"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
