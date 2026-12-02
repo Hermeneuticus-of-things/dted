@@ -46,30 +46,31 @@ jobs:
           python3 -m pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
           python3 -m pip install --no-cache-dir transformers safetensors huggingface_hub numpy
 
-      - name: Download & convert BuzzASR/romanian (fine-tuned RO) to GGML Q5_0
+      - name: Download & convert IonGrozea/whisper-large-v3-turbo-ro (Apache-2.0, 6.3% WER) to GGML Q5_0 & Q8_0
         run: |
           python3 -c '
           from huggingface_hub import snapshot_download
-          snapshot_download("BuzzASR/romanian", local_dir="/tmp/buzz-ro")
+          snapshot_download("IonGrozea/whisper-large-v3-turbo-ro", local_dir="/tmp/turbo-ro")
           '
           git clone --depth 1 https://github.com/openai/whisper.git /tmp/openai-whisper
           mkdir -p /tmp/ggml-out
-          python3 /tmp/whisper.cpp/models/convert-h5-to-ggml.py /tmp/buzz-ro /tmp/openai-whisper /tmp/ggml-out
+          python3 /tmp/whisper.cpp/models/convert-h5-to-ggml.py /tmp/turbo-ro /tmp/openai-whisper /tmp/ggml-out
           QUANT_BIN="$(find /tmp/build-host/bin -maxdepth 1 -type f -name '*quantize*' | head -n 1)"
           echo "Using quantize binary: $QUANT_BIN"
-          "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-buzzasr-romanian-q5_0.bin q5_0
+          "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-whisper-turbo-ro-q5_0.bin q5_0
+          "$QUANT_BIN" /tmp/ggml-out/ggml-model.bin /tmp/release-assets/ggml-whisper-turbo-ro-q8_0.bin q8_0
           cd /tmp/release-assets
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           ls -lh
 
-      - name: Publish models-ro-ggml-v1 release assets (--latest=false)
+      - name: Publish models-ro-ggml-v2 release assets (--latest=false)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete models-ro-ggml-v1 --yes 2>/dev/null || true
-          gh release create models-ro-ggml-v1 /tmp/release-assets/* \
+          gh release delete models-ro-ggml-v2 --yes 2>/dev/null || true
+          gh release create models-ro-ggml-v2 /tmp/release-assets/* \
             --target main \
             --latest=false \
-            --title "D&Ted Android Romanian Models (GGML + whisper.cpp ARM64)" \
-            --notes "Prebuilt libdted_whisper.so (arm64-v8a NEON+fp16+dotprod) and GGML Q5_0 conversion of BuzzASR/romanian."
+            --title "D&Ted Android Romanian Fine-Tuned Weights (Whisper Turbo RO GGML Q5_0 / Q8_0)" \
+            --notes "Prebuilt libdted_whisper.so (arm64-v8a NEON+fp16+dotprod) and GGML Q5_0 / Q8_0 conversions of IonGrozea/whisper-large-v3-turbo-ro (Apache-2.0, 6.30% WER / 2.08% CER on Romanian)."
