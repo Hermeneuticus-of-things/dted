@@ -399,18 +399,47 @@ object LocalDictionary {
      * - Restaurează doar diacritice lipsă UNAMBIGUE (ex. "buna" -> "bună", "multumesc" -> "mulțumesc")
      *   și greșeli clare de 1 literă pe cuvinte scurte (3..6 litere) fără ambiguitate.
      */
+    /**
+     * Cuvinte românești de frecvență foarte mare scrise frecvent fără diacritice,
+     * fără ambiguitate reală în româna curentă (restaurate automat la Space).
+     */
+    private val RO_HIGH_FREQ_DIACRITIC_FIXES = mapOf(
+        "si" to "și",
+        "in" to "în",
+        "romana" to "română",
+        "romania" to "România",
+        "romanesti" to "românești",
+        "romaneste" to "românește",
+        "fara" to "fără",
+        "pana" to "până",
+        "dupa" to "după",
+        "catre" to "către",
+        "inca" to "încă",
+        "daca" to "dacă",
+        "decat" to "decât",
+        "totusi" to "totuși",
+        "insa" to "însă",
+    )
+
     fun bestAutoCorrection(
         typedWord: String,
         lang: KeyboardState.Language,
         learned: List<String> = emptyList(),
     ): String? {
         val clean = typedWord.trim()
-        if (clean.length < 3) return null
+        if (clean.length < 2) return null
         // Protejăm acronime (ALL CAPS), cuvinte cu cifre sau cratimă/apostrof contextual
         if (clean.all { it.isUpperCase() } || clean.any { it.isDigit() } || '-' in clean || '\'' in clean) {
             return null
         }
         val lower = clean.lowercase()
+        if (lang == KeyboardState.Language.RO) {
+            val highFreq = RO_HIGH_FREQ_DIACRITIC_FIXES[lower]
+            if (highFreq != null) {
+                return preserveCase(clean, listOf(highFreq)).first()
+            }
+        }
+        if (clean.length < 3) return null
         // Nu atingem formele contextuale/omonime românești
         if (lang == KeyboardState.Language.RO && lower in RO_CONTEXTUAL_PROTECTED) {
             return null

@@ -74,6 +74,13 @@ class RomanianLinguisticAuditTest {
     fun unambiguousDiacriticsPrecisionAndTop3SuggestionCriteriaPass() {
         val unambiguousDiacriticCases = mapOf(
             "buna" to "bună",
+            "si" to "și",
+            "in" to "în",
+            "romana" to "română",
+            "fara" to "fără",
+            "dupa" to "după",
+            "pana" to "până",
+            "daca" to "dacă",
             "multumesc" to "mulțumesc",
             "romaneste" to "românește",
             "aplicatie" to "aplicație",

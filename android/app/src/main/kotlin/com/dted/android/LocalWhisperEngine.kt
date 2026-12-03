@@ -351,11 +351,13 @@ class LocalWhisperEngine(
                         chunksSincePreview++
                     }
 
-                    // Segmentare rapidă și naturală pentru dictare fluentă (optimizată pentru NPU HTP V79):
-                    // - pauză scurtă ~0,5 s după voce -> textul apare imediat
+                    // Segmentare rapidă și previzualizare LIVE în timp real pe NPU Hexagon HTP V79:
+                    // - cât timp vorbești, la fiecare ~1,0 s trimitem preview LIVE pe NPU (`onPartial` -> `setComposingText`)
+                    //   ca să vezi cuvintele apărând pe ecran în timp real (fără coadă, protejat de `isInterimBusy`)
+                    // - pauză scurtă ~0,35 s după voce -> commit final imediat
                     // - micro-pauză naturală de 0,3 s după 2,5 s de vorbire
                     // - limită sigură 5,0 s (cu overlap audio 0,5 s păstrat în buffer)
-                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 6 && silenceChunks >= 5
+                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 5 && silenceChunks >= 4
                     val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 25 && silenceChunks >= 3
                     val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 50
                     if (shouldFlushOnPause || shouldFlushOnDip || shouldFlushOnLength) {
@@ -374,6 +376,16 @@ class LocalWhisperEngine(
                         silenceChunks = 0
                         chunksSincePreview = 0
                         segmentGeneration.incrementAndGet()
+                    } else if (
+                        speechDetectedInSegment &&
+                        segmentChunks >= 6 &&
+                        chunksSincePreview >= 10 &&
+                        !isInterimBusy.get() &&
+                        !isDecodingFinal &&
+                        HtpWhisperBridge.isModelInstalled(context)
+                    ) {
+                        toPreview = Pair(pcmBuffer.toByteArray(), segmentGeneration.get())
+                        chunksSincePreview = 0
                     }
                 }
 
@@ -617,6 +629,20 @@ class LocalWhisperEngine(
                 appendLine("Timp decode: $latencyLine$npuSplit")
                 appendLine("Memorie proces (PSS): $pssMb MB")
                 append("Stare termică: $thermal")
+            }
+        }
+
+        private val preloadExecutor = Executors.newSingleThreadExecutor()
+
+        /** Preîncarcă sesiunea NPU Hexagon HTP V79 în fundal la pornirea aplicației/IME (elimină așteptarea de 3 s la prima dictare). */
+        fun preloadAsync(context: Context) {
+            val appCtx = context.applicationContext
+            preloadExecutor.execute {
+                try {
+                    preload(appCtx)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Background preload skipped: ${e.message}")
+                }
             }
         }
 

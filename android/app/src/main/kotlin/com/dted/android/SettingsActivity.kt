@@ -651,6 +651,8 @@ class SettingsActivity : AppCompatActivity() {
         val active = OfflineModelManager.findAnyInstalled(filesDir, DtedPrefs.getActiveModelId(this))
         val snap = AutoModelProvisioner.currentSnapshot(this)
         modelStatusText.text = when {
+            HtpWhisperBridge.isModelInstalled(this) ->
+                "✓ Activ acum: Whisper-Large-V3-Turbo FP16 (NPU Qualcomm Hexagon HTP V79 · 0% CPU)"
             active != null -> "✓ Activ acum: ${active.spec.label}"
             snap.state == AutoModelProvisioner.State.DOWNLOADING -> snap.message
             snap.state == AutoModelProvisioner.State.ERROR -> snap.message

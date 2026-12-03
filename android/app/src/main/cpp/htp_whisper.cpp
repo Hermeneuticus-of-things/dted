@@ -415,6 +415,7 @@ Java_com_dted_android_HtpWhisperBridge_nativeTranscribe(
         if (mlen >= 2) env->SetFloatArrayRegion(jMetrics, 1, 1, &noSpeechProb);
         if (mlen >= 3) env->SetFloatArrayRegion(jMetrics, 2, 1, &encMsF);
         if (mlen >= 4) env->SetFloatArrayRegion(jMetrics, 3, 1, &decMsF);
+        if (mlen >= 5) env->SetFloatArrayRegion(jMetrics, 4, 1, &roProb);
     }
 
     jintArray result = env->NewIntArray(generated.size());

@@ -149,14 +149,19 @@ object HtpWhisperBridge {
         val vocab = ensureAssetsReady(context)
         val mel = nativeMel(pcm16k, true)
             ?: throw IllegalStateException("Calculul Mel spectrogram a eșuat.")
-        val metrics = FloatArray(4)
+        val metrics = FloatArray(5)
         val tokens = nativeTranscribe(handle, mel, promptForLanguage(language), metrics)
             ?: throw IllegalStateException("Inferența NPU Hexagon HTP V79 a eșuat.")
         val avgProb = metrics[0]
         val noSpeechProb = metrics[1]
         val encMs = metrics[2]
         val decMs = metrics[3]
+        val roProb = metrics[4]
         if (noSpeechProb >= 0.65f) {
+            return HtpDecodeResult("", avgProb, noSpeechProb, encMs, decMs)
+        }
+        // Respinge click-urile/zgomotele ambientale scurte fără voce românească reală
+        if (language.equals("ro", ignoreCase = true) && roProb < 0.03f && avgProb < 0.58f) {
             return HtpDecodeResult("", avgProb, noSpeechProb, encMs, decMs)
         }
         val raw = vocab.decode(tokens).trim()

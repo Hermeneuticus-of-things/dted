@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
+        LocalWhisperEngine.SharedRecognizer.preloadAsync(this)
 
         btnDictate.setOnClickListener {
             if (engine.isListening) {
@@ -231,6 +232,7 @@ class MainActivity : AppCompatActivity() {
             else -> "Tastatură neactivată"
         }
         val modelPart = when {
+            HtpWhisperBridge.isModelInstalled(this) -> "Whisper Turbo FP16 · NPU HTP V79"
             active != null -> active.spec.shortName
             snap.state == AutoModelProvisioner.State.DOWNLOADING -> "Descărcare automată ${snap.percent}%"
             else -> "Se pregătește modelul"

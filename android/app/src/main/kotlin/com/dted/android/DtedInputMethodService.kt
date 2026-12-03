@@ -136,6 +136,7 @@ class DtedInputMethodService : InputMethodService() {
         super.onCreate()
         LocalDictionary.preloadAsync(this)
         AutoModelProvisioner.ensureDefaultModelAsync(this)
+        LocalWhisperEngine.SharedRecognizer.preloadAsync(this)
         DtedPrefs.prefs(this).registerOnSharedPreferenceChangeListener(livePrefsListener)
         engine = LocalWhisperEngine(
             context = this,
