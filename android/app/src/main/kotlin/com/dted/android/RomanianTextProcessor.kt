@@ -186,13 +186,36 @@ object RomanianTextProcessor {
         return remainder.trim().isEmpty()
     }
 
+    // Corecții fonetice conservatoare pentru termeni tehnici englezești dictați frecvent în română (Romglish)
+    private val TECH_PHONETIC_FIXES: List<Pair<Regex, String>> = listOf(
+        Regex("""(?<![\p{L}\d])(?:rude\s+cozurile|rutcozurile|rut\s+cozurile)(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "root cause-urile",
+        Regex("""(?<![\p{L}\d])(?:rude\s+coz|rutcoz|rut\s+coz)(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "root cause",
+        Regex("""(?<![\p{L}\d])(?:cris\s+ux|cvix)(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "UI/UX",
+        Regex("""(?<![\p{L}\d])githab(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "GitHub",
+        Regex("""(?<![\p{L}\d])androit(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "Android",
+        Regex("""(?<![\p{L}\d])bencimarc(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "benchmark",
+        Regex("""(?<![\p{L}\d])bechand(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "backend",
+        Regex("""(?<![\p{L}\d])dispareta\s+statura(?![\p{L}\d])""", RegexOption.IGNORE_CASE) to "dispare tastatura",
+    )
+
+    fun normalizeCommonTechPhonetics(input: String): String {
+        if (input.isBlank()) return input
+        var result = input
+        for ((pattern, replacement) in TECH_PHONETIC_FIXES) {
+            result = pattern.replace(result, replacement)
+        }
+        return result
+    }
+
     fun processDictatedChunk(input: String, termsCsv: String = ""): String {
         if (containsForeignNonLatinScript(input)) return ""
         if (isKnownWhisperHallucination(input)) return ""
+        if (isDegenerateRepetitionLoop(input)) return ""
         val step1 = normalizeDiacritics(input)
-        val step2 = applyCustomTerms(step1, termsCsv)
-        val step3 = applyVoiceCommands(step2)
-        return cleanRepetitions(step3)
+        val step2 = normalizeCommonTechPhonetics(step1)
+        val step3 = applyCustomTerms(step2, termsCsv)
+        val step4 = applyVoiceCommands(step3)
+        return cleanRepetitions(step4)
     }
 
     /** Șterge ultima frază (de la ultimul . ! ? … până la final). */

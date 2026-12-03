@@ -208,10 +208,11 @@ class LocalWhisperEngine(
                     }
                     return@execute
                 }
+                val termsHint = DtedPrefs.getTerms(context).trim().take(160)
                 val (text, spec) = SharedRecognizer.decodeSamples(
                     context = context,
                     samples = normalized,
-                    initialPrompt = recentPromptContext,
+                    initialPrompt = termsHint.ifBlank { recentPromptContext },
                     beamSize = 1,
                 )
                 val elapsed = System.currentTimeMillis() - t0

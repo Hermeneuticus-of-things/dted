@@ -15,7 +15,7 @@ object AudioSignalGuard {
     const val MIN_VOICED_FRAMES = 9 // >= 180 ms de voce reală (respinge click-uri de 20-60 ms!)
     const val MIN_SPEECH_TO_NOISE = 2.8f
     const val NORMALIZE_TARGET = 0.85f
-    const val MAX_GAIN = 22.0f
+    const val MAX_GAIN = 25.0f
 
     fun isSilenceOrFlatNoise(samples: FloatArray): Boolean {
         if (samples.size < FRAME_SIZE * MIN_VOICED_FRAMES) return true
@@ -82,9 +82,28 @@ object AudioSignalGuard {
         return samples.copyOfRange(startSample, endSample)
     }
 
+    /**
+     * Filtru high-pass de ordin 1 (~65 Hz la 16 kHz) pentru atenuarea DC, 50 Hz și a huruitului
+     * de vânt sub-vocal înainte de normalizare și Whisper, păstrând integral chiar și vocile joase.
+     */
+    fun applyWindCutFilter(samples: FloatArray, alpha: Float = 0.975f): FloatArray {
+        if (samples.size < 2) return samples
+        val out = FloatArray(samples.size)
+        var prevX = samples[0]
+        var prevY = 0f
+        for (i in samples.indices) {
+            val x = samples[i]
+            val y = alpha * (prevY + x - prevX)
+            out[i] = y
+            prevX = x
+            prevY = y
+        }
+        return out
+    }
+
     fun normalizeForWhisper(samples: FloatArray): Pair<FloatArray, Boolean> {
         if (isSilenceOrFlatNoise(samples)) return samples to false
-        val trimmed = trimSilence(samples)
+        val trimmed = applyWindCutFilter(trimSilence(samples))
         var peak = 0f
         for (s in trimmed) {
             val a = abs(s)
