@@ -13,10 +13,10 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * Vumetru animat 60 fps pentru dictarea vocală D&Ted:
- * - [Mode.LISTENING]: respirație calmă aurie (7 bare rotunjite) — „Te ascult, vorbește…”
- * - [Mode.SPEAKING]: vumetru simetric reactiv la nivelul real al microfonului (auriu -> coral cald pe vârfuri)
- * - [Mode.PROCESSING]: val fluid stânga-dreapta cât timp NPU finalizează transcrierea
+ * Vumetru animat pentru dictarea vocală D&Ted (cod cromatic universal tip semafor):
+ * - [Mode.LISTENING]: galben-chihlimbar / auriu cald (respirație calmă) — pregătit să te asculte
+ * - [Mode.SPEAKING]: verde viu → verde luminos pe vârfuri — te aud clar, vorbește liber
+ * - [Mode.PROCESSING]: roșu-coral / rubin (val stânga-dreapta) — procesează acum, așteaptă o clipă
  * - [Mode.IDLE]: ascuns
  */
 class VoicePulseView @JvmOverloads constructor(
@@ -39,7 +39,7 @@ class VoicePulseView @JvmOverloads constructor(
 
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = COLOR_GOLD
+        color = COLOR_AMBER
     }
 
     private var mode: Mode = Mode.IDLE
@@ -141,13 +141,13 @@ class VoicePulseView @JvmOverloads constructor(
             val top = (h - bh) * 0.5f
 
             barPaint.color = when (mode) {
-                // Ascultare calmă: verde-mentă / smarald (clar distinct: microfon gata)
-                Mode.LISTENING -> blendColor(COLOR_MINT, COLOR_MINT_LIGHT, ((sin(now * 3.0 + i * 0.55) + 1.0) * 0.5).toFloat())
-                // Vorbire activă: auriu cald -> coral-teracotă pe vârfuri (voce detectată!)
-                Mode.SPEAKING -> blendColor(COLOR_GOLD, COLOR_CORAL, (barHeights[i] - 0.30f).coerceIn(0f, 1f))
-                // Procesare NPU: val electric violet-indigo -> albastru cyan stânga-dreapta
-                Mode.PROCESSING -> blendColor(COLOR_VIOLET, COLOR_CYAN, ((sin(now * 8.5 - i * 0.85) + 1.0) * 0.5).toFloat())
-                Mode.IDLE -> COLOR_MINT
+                // Ascultare (pregătit): galben-chihlimbar / auriu cald
+                Mode.LISTENING -> blendColor(COLOR_AMBER, COLOR_AMBER_LIGHT, ((sin(now * 3.0 + i * 0.55) + 1.0) * 0.5).toFloat())
+                // Vorbire activă (te aud, continuă!): verde viu -> verde luminos pe vârfuri
+                Mode.SPEAKING -> blendColor(COLOR_GREEN, COLOR_GREEN_BRIGHT, (barHeights[i] - 0.25f).coerceIn(0f, 1f))
+                // Procesare NPU (așteaptă o clipă): val fluid roșu-rubin -> coral
+                Mode.PROCESSING -> blendColor(COLOR_RED, COLOR_RED_SOFT, ((sin(now * 8.5 - i * 0.85) + 1.0) * 0.5).toFloat())
+                Mode.IDLE -> COLOR_AMBER
             }
             rect.set(left, top, left + barW, top + bh)
             canvas.drawRoundRect(rect, radius, radius, barPaint)
@@ -163,11 +163,11 @@ class VoicePulseView @JvmOverloads constructor(
     }
 
     companion object {
-        private val COLOR_MINT = Color.parseColor("#38BFA7")
-        private val COLOR_MINT_LIGHT = Color.parseColor("#80F0DC")
-        private val COLOR_GOLD = Color.parseColor("#E0A96D")
-        private val COLOR_CORAL = Color.parseColor("#E85D4A")
-        private val COLOR_VIOLET = Color.parseColor("#7C6CF6")
-        private val COLOR_CYAN = Color.parseColor("#38BDF8")
+        private val COLOR_AMBER = Color.parseColor("#F59E0B")
+        private val COLOR_AMBER_LIGHT = Color.parseColor("#FDE047")
+        private val COLOR_GREEN = Color.parseColor("#22C55E")
+        private val COLOR_GREEN_BRIGHT = Color.parseColor("#86EFAC")
+        private val COLOR_RED = Color.parseColor("#EF4444")
+        private val COLOR_RED_SOFT = Color.parseColor("#FB7185")
     }
 }
