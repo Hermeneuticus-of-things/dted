@@ -218,10 +218,15 @@ class LocalWhisperEngine(
                 SharedRecognizer.recordDecodeLatency(elapsed)
                 // Confidențialitate (Secțiunea 13.1): doar metadate tehnice, fără text dictat în logcat!
                 Log.i(TAG, "decode() done in ${elapsed}ms model=${spec.id} len=${text.length}")
-                if (text.isNotEmpty()) {
-                    recentPromptContext = (recentPromptContext + " " + text).trim().takeLast(180)
-                    mainHandler.post { onFinal(text) }
+                if (text.isNotEmpty() && !RomanianTextProcessor.isDegenerateRepetitionLoop(text)) {
+                    val safeForPrompt = RomanianTextProcessor.cleanRepetitions(text)
+                    recentPromptContext = (recentPromptContext + " " + safeForPrompt).trim().takeLast(180)
+                    mainHandler.post { onFinal(safeForPrompt) }
                 } else {
+                    if (text.isNotEmpty()) {
+                        Log.w(TAG, "decode() rejected degenerate repetition loop (len=${text.length})")
+                        recentPromptContext = ""
+                    }
                     mainHandler.post { onPartial("") }
                 }
                 if (isFinalFlush || !isListening) {

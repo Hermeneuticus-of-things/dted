@@ -54,7 +54,13 @@ object RomanianTextProcessor {
     )
 
     private val REPEAT_REGEX = Regex(
-        """\b([\p{L}\d]+(?:-[\p{L}\d]+)?)(?:[ ,;]+\1\b){2,}""",
+        """\b([\p{L}\d]+(?:[.-][\p{L}\d]+)*)(?:[ ,;]+\1\b){2,}""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    // Detectează bucle de halucinație multi-cuvânt (2..5 tokeni repetați de 3+ ori consecutiv, cu suport Unicode RO ă/â/î/ș/ț)
+    private val PHRASE_REPEAT_REGEX = Regex(
+        """(?<![\p{L}\d])([\p{L}\d]+(?:[.-][\p{L}\d]+)*(?:\s+[\p{L}\d]+(?:[.-][\p{L}\d]+)*){0,4})(?:\s+\1){2,}(?![\p{L}\d])""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -97,8 +103,21 @@ object RomanianTextProcessor {
         do {
             prev = current
             current = REPEAT_REGEX.replace(current) { it.groupValues[1] }
+            current = PHRASE_REPEAT_REGEX.replace(current) { it.groupValues[1] }
         } while (current != prev)
         return current
+    }
+
+    /**
+     * Returnează true dacă segmentul brut produs de ASR este o buclă degenerată de halucinație
+     * (peste 55% din text a fost format din repetiții identice consecutive) — util ca să NU
+     * otrăvim `initial_prompt` sau editorul cu zgomot.
+     */
+    fun isDegenerateRepetitionLoop(raw: String): Boolean {
+        val trimmed = raw.trim()
+        if (trimmed.length < 24) return false
+        val cleaned = cleanRepetitions(trimmed)
+        return cleaned.length.toDouble() / trimmed.length.toDouble() < 0.45
     }
 
     fun applyCustomTerms(input: String, termsCsv: String): String {

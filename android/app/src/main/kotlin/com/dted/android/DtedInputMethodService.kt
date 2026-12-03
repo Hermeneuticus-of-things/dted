@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
@@ -285,6 +286,11 @@ class DtedInputMethodService : InputMethodService() {
         keyUndoBtn?.contentDescription = "Anulează ultima frază"
         keySpace?.contentDescription = "Spațiu, glisează pentru cursor"
         keyEnter?.contentDescription = "Enter"
+        keyMode?.contentDescription = "Simboluri și cifre"
+        keyComma?.contentDescription = "Virgulă, apăsare lungă pentru Setări"
+        view.findViewById<TextView>(R.id.keyPeriod)?.contentDescription = "Punct, apăsare lungă pentru punctuație rapidă"
+        view.findViewById<TextView>(R.id.keySettings)?.contentDescription = "Setări tastatură D&Ted"
+        view.findViewById<TextView>(R.id.keySwitchIme)?.contentDescription = "Schimbă tastatura"
         rowNumbers = view.findViewById(R.id.rowNumbers)
         rowDiacritics = view.findViewById(R.id.rowDiacritics)
         row1 = view.findViewById(R.id.row1)
@@ -547,14 +553,24 @@ class DtedInputMethodService : InputMethodService() {
         }
         container.layoutParams = lp
 
-        val scale = DtedPrefs.getScalePercent(this) / 100f
-        val mainRowH = dp((44 * scale).toInt().coerceIn(34, 62))
-        val subRowH = dp((34 * scale).toInt().coerceIn(26, 48))
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val orientFactor = if (isLandscape) 0.74f else 1.0f
+        val scale = (DtedPrefs.getScalePercent(this) / 100f) * orientFactor
+        val mainRowH = dp((44 * scale).toInt().coerceIn(30, 62))
+        val subRowH = dp((34 * scale).toInt().coerceIn(24, 48))
         listOf(row1, row2, row3, row4).forEach { r ->
             r?.layoutParams = r?.layoutParams?.apply { height = mainRowH }
         }
         listOf(rowNumbers, rowDiacritics).forEach { r ->
             r?.layoutParams = r?.layoutParams?.apply { height = subRowH }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (rootView != null) {
+            applyViewModeAndScale()
+            scheduleRebuildKeys()
         }
     }
 

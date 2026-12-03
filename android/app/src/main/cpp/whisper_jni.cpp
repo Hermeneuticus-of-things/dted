@@ -79,10 +79,11 @@ Java_com_dted_android_WhisperCppBridge_nativeTranscribe(
     wparams.suppress_blank = true;
     wparams.suppress_nst = true;
     wparams.temperature = 0.0f;
-    // Fără bucle de retry la 6 temperaturi (evită latențe de 20+ secunde pe segmente cu zgomot)
-    wparams.temperature_inc = 0.0f;
+    // Fallback controlat la T+0.2 DOAR când entropy_thold/logprob_thold detectează buclă de repetiție
+    wparams.temperature_inc = 0.2f;
     wparams.entropy_thold = 2.4f;
     wparams.logprob_thold = -1.0f;
+    wparams.no_speech_thold = 0.6f;
 
     // Context audio dinamic: encoderul procesează doar durata reală + 2s marjă (NU 30s fix!)
     // 50 cadre/sec; rotunjit la multiplu de 64, minim 256, maxim 1500 (30s).
@@ -91,6 +92,8 @@ Java_com_dted_android_WhisperCppBridge_nativeTranscribe(
     targetCtx = ((targetCtx + 63) / 64) * 64;
     targetCtx = std::clamp(targetCtx, 256, 1500);
     wparams.audio_ctx = (targetCtx < 1400) ? targetCtx : 0;
+    // Limită realistă de tokeni per segment: blochează fizic buclele infinite de halucinație
+    wparams.max_tokens = std::clamp(static_cast<int>(durationSec * 12.0f) + 24, 32, 224);
 
     if (beamSize > 1) {
         wparams.beam_search.beam_size = beamSize;
