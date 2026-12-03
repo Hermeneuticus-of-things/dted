@@ -12,9 +12,11 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -28,6 +30,15 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_REQUEST_MIC = "request_mic"
     }
+
+    private lateinit var settingsScroll: ScrollView
+    private lateinit var txtSettingsTitle: TextView
+    private lateinit var settingsHomeList: View
+    private lateinit var subCatWizard: TextView
+    private lateinit var subCatVoice: TextView
+    private lateinit var subCatSystem: TextView
+    private lateinit var categorySections: List<View>
+    private var activeSection: View? = null
 
     private lateinit var txtImeSetupStatus: TextView
     private lateinit var btnSettingsEnableIme: Button
@@ -117,14 +128,63 @@ class SettingsActivity : AppCompatActivity() {
         DtedPrefs.applySystemBarsAppearance(this)
 
         // Aplicăm insets pe ScrollView-ul exterior (clipToPadding=true) ca textul derulat să NU intre sub ceasul de sus!
-        val scroll = findViewById<View>(R.id.settingsScroll)
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+        settingsScroll = findViewById(R.id.settingsScroll)
+        ViewCompat.setOnApplyWindowInsetsListener(settingsScroll) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
-        findViewById<Button>(R.id.btnBack).setOnClickListener { finish() }
+        txtSettingsTitle = findViewById(R.id.txtSettingsTitle)
+        settingsHomeList = findViewById(R.id.settingsHomeList)
+        subCatWizard = findViewById(R.id.subCatWizard)
+        subCatVoice = findViewById(R.id.subCatVoice)
+        subCatSystem = findViewById(R.id.subCatSystem)
+
+        val secTyping = findViewById<View>(R.id.sectionTyping)
+        val secAppearance = findViewById<View>(R.id.sectionAppearance)
+        val secFeedback = findViewById<View>(R.id.sectionFeedback)
+        val secVoice = findViewById<View>(R.id.sectionVoice)
+        val secDictionary = findViewById<View>(R.id.sectionDictionary)
+        val secSystem = findViewById<View>(R.id.sectionSystem)
+        categorySections = listOf(secTyping, secAppearance, secFeedback, secVoice, secDictionary, secSystem)
+
+        fun showCategory(section: View?, title: String) {
+            activeSection = section
+            txtSettingsTitle.text = title
+            settingsHomeList.visibility = if (section == null) View.VISIBLE else View.GONE
+            for (s in categorySections) {
+                s.visibility = if (s === section) View.VISIBLE else View.GONE
+            }
+            settingsScroll.scrollTo(0, 0)
+        }
+
+        findViewById<View>(R.id.catWizard).setOnClickListener {
+            startActivity(Intent(this, SetupWizardActivity::class.java))
+        }
+        findViewById<View>(R.id.catTyping).setOnClickListener { showCategory(secTyping, "Scriere și corectare") }
+        findViewById<View>(R.id.catAppearance).setOnClickListener { showCategory(secAppearance, "Aspect și ergonomie") }
+        findViewById<View>(R.id.catFeedback).setOnClickListener { showCategory(secFeedback, "Sunet și vibrație") }
+        findViewById<View>(R.id.catVoice).setOnClickListener { showCategory(secVoice, "Dictare vocală") }
+        findViewById<View>(R.id.catDictionary).setOnClickListener { showCategory(secDictionary, "Dicționar și date") }
+        findViewById<View>(R.id.catSystem).setOnClickListener { showCategory(secSystem, "Sistem și actualizări") }
+
+        val goBack: () -> Unit = {
+            if (activeSection != null) {
+                showCategory(null, "Setări D&Ted")
+            } else {
+                finish()
+            }
+        }
+        findViewById<Button>(R.id.btnBack).setOnClickListener { goBack() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    goBack()
+                }
+            },
+        )
 
         txtImeSetupStatus = findViewById(R.id.txtImeSetupStatus)
         btnSettingsEnableIme = findViewById(R.id.btnSettingsEnableIme)
@@ -563,6 +623,20 @@ class SettingsActivity : AppCompatActivity() {
             appendLine("Traseu tastatură: ${oem.keyboardSettingsPath}")
             append(oem.backgroundTip)
         }
+        subCatWizard.text = when {
+            st.isFullyReady -> "✓ Tastatură activă, implicită și gata de lucru"
+            !st.imeEnabled -> "Pasul 1/3: Activează tastatura în Android"
+            !st.imeDefault -> "Pasul 2/3: Alege D&Ted ca tastatură implicită"
+            !st.micGranted -> "Pasul 3/3: Permite microfonul pentru dictare"
+            else -> "Pasul 3/3: Modelul vocal se descarcă automat…"
+        }
+        subCatVoice.text = if (st.modelReady) {
+            "✓ Motor română offline activ · Microfon ${if (st.micGranted) "activ" else "neautorizat"}"
+        } else {
+            "Se descarcă automat modelul vocal de pe GitHub…"
+        }
+        val curVer = AndroidAppUpdater.currentInstalledVersion(this)
+        subCatSystem.text = "v$curVer · Actualizări GitHub · Baterie · Diagnostic"
     }
 
     private fun refreshHardwareDiagnosticUi() {

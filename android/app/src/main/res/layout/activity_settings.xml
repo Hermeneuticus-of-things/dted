@@ -13,13 +13,13 @@
         android:orientation="vertical"
         android:padding="14dp">
 
-        <!-- Antet Setări -->
+        <!-- Antet Setări (titlul se actualizează pe categorie) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingBottom="10dp">
+            android:paddingBottom="12dp">
 
             <Button
                 android:id="@+id/btnBack"
@@ -32,6 +32,7 @@
                 android:textSize="12sp" />
 
             <TextView
+                android:id="@+id/txtSettingsTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
@@ -42,96 +43,459 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Secțiunea 0: Configurare Tastatură implicită (orice Android) -->
+        <!-- MENIU PRINCIPAL PE CATEGORII (curat, previzibil, stil Android / Gboard) -->
         <LinearLayout
+            android:id="@+id/settingsHomeList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@color/dted_panel"
-            android:orientation="vertical"
-            android:padding="12dp">
+            android:orientation="vertical">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Tastatură implicită D&amp;Ted (orice Android)"
-                android:textColor="@color/dted_text"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/txtImeSetupStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="@color/dted_muted"
-                android:textSize="12sp" />
-
+            <!-- 1. Ghid configurare (Wizard) -->
             <LinearLayout
+                android:id="@+id/catWizard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
+                android:layout_marginBottom="8dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
 
-                <Button
-                    android:id="@+id/btnSettingsEnableIme"
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🚀"
+                    android:textSize="22sp" />
+
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/dted_accent"
-                    android:text="1. Activează tastatura"
-                    android:textColor="@color/dted_on_accent"
-                    android:textSize="11sp" />
+                    android:orientation="vertical">
 
-                <Button
-                    android:id="@+id/btnSettingsPickIme"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Configurare tastatură (Ghid 3 pași)"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/subCatWizard"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Activare, tastatură implicită și probă rapidă"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="2. Setează implicită"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
             </LinearLayout>
 
-            <Button
-                android:id="@+id/btnSettingsMicPerm"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+            <!-- 2. Scriere, limbi și corectare -->
+            <LinearLayout
+                android:id="@+id/catTyping"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="3. Permite microfonul pentru dictare vocală"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
+                android:layout_marginBottom="8dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
 
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⌨️"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Scriere, limbi și corectare"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Autocorectare · Majuscule · Glide · RO / FR / EN"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <!-- 3. Aspect și ergonomie -->
+            <LinearLayout
+                android:id="@+id/catAppearance"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎨"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Aspect și ergonomie"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Temă · Mărime · Preseturi · O mână · Rând cifre"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <!-- 4. Sunet și vibrație -->
+            <LinearLayout
+                android:id="@+id/catFeedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🔊"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Sunet și vibrație"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Vibrație · Sunet taste · Efect apăsare · Apăsare lungă"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <!-- 5. Dictare vocală (offline) -->
+            <LinearLayout
+                android:id="@+id/catVoice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎤"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Dictare vocală (100% offline)"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/subCatVoice"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Motor vocal română · Microfon · Pliere automată"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <!-- 6. Dicționar și confidențialitate -->
+            <LinearLayout
+                android:id="@+id/catDictionary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📖"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Dicționar și confidențialitate"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Termeni personali · Șabloane · Mod Incognito · Date"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <!-- 7. Sistem, actualizări și diagnostic -->
+            <LinearLayout
+                android:id="@+id/catSystem"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@color/dted_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ℹ️"
+                    android:textSize="22sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Sistem, actualizări și diagnostic"
+                        android:textColor="@color/dted_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/subCatSystem"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Actualizări aplicație · Baterie fundal · Diagnostic"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <!-- Câmp rapid de probă direct pe prima pagină a setărilor -->
             <EditText
                 android:id="@+id/editImeTestBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="4dp"
                 android:background="@drawable/bg_editor_paper"
                 android:hint="Atinge aici ca să testezi tastatura și dictarea D&amp;Ted…"
                 android:inputType="textCapSentences"
-                android:minHeight="42dp"
-                android:padding="10dp"
+                android:minHeight="46dp"
+                android:padding="12dp"
                 android:textColor="@color/dted_text"
                 android:textColorHint="@color/dted_muted"
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Secțiunea 1: Temă -->
+        <!-- ==================== SECȚIUNEA: SCRIERE, LIMBI ȘI CORECTARE ==================== -->
         <LinearLayout
+            android:id="@+id/sectionTyping"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/dted_panel"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <CheckBox
+                android:id="@+id/chkAutoCorrect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Autocorectare locală RO / FR / EN (anulare cu ↩)"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
+
+            <CheckBox
+                android:id="@+id/chkAutoCap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Majuscule automate la început de propoziție"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
+
+            <CheckBox
+                android:id="@+id/chkDoubleSpace"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Dublu-spațiu introduce punct și spațiu (. )"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
+
+            <CheckBox
+                android:id="@+id/chkGlideTyping"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Glide Typing (scrie glisând degetul peste litere)"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnCycleSpaceSwipe"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Glisare pe Spațiu: Control cursor"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnSettingsSubtypes"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Limbi sistem tastatură (RO / FR / EN)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- ==================== SECȚIUNEA: ASPECT ȘI ERGONOMIE ==================== -->
+        <LinearLayout
+            android:id="@+id/sectionAppearance"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/dted_panel"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Aspect (Temă Hallmark)"
+                android:text="Temă"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -139,7 +503,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:orientation="horizontal">
 
                 <Button
@@ -174,230 +538,20 @@
                     android:textColor="@color/dted_text"
                     android:textSize="12sp" />
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- Secțiunea 2: Motoare locale (0% Google) -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@color/dted_panel"
-            android:orientation="vertical"
-            android:padding="12dp">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Motor local de dictare (100% offline, 0% Google)"
+                android:layout_marginTop="12dp"
+                android:text="Profil ergonomic rapid"
                 android:textColor="@color/dted_text"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/settingsModelStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="@color/dted_muted"
-                android:textSize="12sp" />
-
-            <ProgressBar
-                android:id="@+id/settingsModelProgress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:layout_marginTop="6dp"
-                android:max="100"
-                android:progressTint="@color/dted_accent"
-                android:visibility="gone" />
-
-            <!-- Motor unic: Whisper Turbo RO Q4_0 (descărcare automată de pe GitHub, ARM64 SDOT, 474 MB) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Whisper Turbo RO Q4_0 (Fine-tuned RO · rapid)"
-                        android:textColor="@color/dted_text"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Se descarcă automat de pe GitHub · ARM64 NEON+SDOT · 474 MB (100% offline)"
-                        android:textColor="@color/dted_muted"
-                        android:textSize="11sp" />
-                </LinearLayout>
-
-                <Button
-                    android:id="@+id/btnModelEekRo"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:backgroundTint="@color/dted_accent"
-                    android:minHeight="36dp"
-                    android:text="Automat"
-                    android:textColor="@color/dted_on_accent"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/btnSettingsImportUsb"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="Importă model GGML (.bin) din telefon / USB (fără internet)"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- Secțiunea 3: Opțiuni tastatură, ergonomie și compatibilitate Android -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@color/dted_panel"
-            android:orientation="vertical"
-            android:padding="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Personalizare tastatură D&amp;Ted"
-                android:textColor="@color/dted_text"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnSettingsAccessibility"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Activează scrierea directă pentru Bulă (Accesibilitate)"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
-
-            <CheckBox
-                android:id="@+id/chkCompactOnDictate"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Pliază automat tastatura când dictezi (vezi aplicația din spate)"
-                android:textColor="@color/dted_text"
-                android:textSize="13sp" />
-
-            <!-- 3 sisteme independente de confirmare la tastare: Haptic, Vizual, Sonor -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Confirmarea apăsării (vibrație, efect vizual și sunet — independente)"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnCycleHaptic"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:text="Vibrație: Discretă"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnCycleVisualStyle"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Efect: Glow"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <CheckBox
-                android:id="@+id/chkSoundFeedback"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Sunet taste (independent de vibrație și efect vizual)"
-                android:textColor="@color/dted_text"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/txtSoundVolumeLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Volum sunet taste: 55%"
-                android:textColor="@color/dted_muted"
-                android:textSize="11sp" />
-
-            <SeekBar
-                android:id="@+id/seekSoundVolume"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="55" />
-
-            <TextView
-                android:id="@+id/txtLongPressLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Durată apăsare prelungită (diacritice): 260 ms"
-                android:textColor="@color/dted_muted"
-                android:textSize="11sp" />
-
-            <SeekBar
-                android:id="@+id/seekLongPress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="320"
-                android:progress="80" />
-
-            <CheckBox
-                android:id="@+id/chkHighContrast"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Mod Contrast Ridicat (accesibilitate · contur vizibil pe taste)"
-                android:textColor="@color/dted_text"
-                android:textSize="13sp" />
-
-            <!-- Preseturi ergonomice rapide (stil SwiftKey) -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="Configurații ergonomice rapide (dictarea 🎤 rămâne permanentă)"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <Button
@@ -448,19 +602,56 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- Rânduri și butoane independente (se aplică imediat!) -->
             <TextView
+                android:id="@+id/txtScaleLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Rânduri superioare opționale (se aplică instant)"
-                android:textColor="@color/dted_muted"
-                android:textSize="11sp" />
+                android:layout_marginTop="12dp"
+                android:text="Mărime tastatură: 100%"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/seekScale"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="55"
+                android:progress="20" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCycleLayout"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Layout: QWERTY"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnCycleViewMode"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Mod: Complet"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <CheckBox
                 android:id="@+id/chkNumberRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:text="Rând permanent de cifre (1–0)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
@@ -469,7 +660,7 @@
                 android:id="@+id/chkDiacriticsRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Rând separat diacritice (opțional — deja pe A/I/S/T prin apăsare lungă)"
+                android:text="Rând separat diacritice (opțional)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
@@ -477,7 +668,7 @@
                 android:id="@+id/chkShowSuggestions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Bara de sugestii și predicții locale"
+                android:text="Bara de sugestii și predicții"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
@@ -485,7 +676,7 @@
                 android:id="@+id/chkShowToolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Bara superioară de instrumente (când e ascunsă, 🎤 trece pe rândul de jos)"
+                android:text="Bara superioară de instrumente"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
@@ -534,7 +725,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Cursor &amp; Resize ↔"
+                    android:text="Cursor ↔"
                     android:textColor="@color/dted_text"
                     android:textSize="12sp" />
 
@@ -549,224 +740,224 @@
             </LinearLayout>
 
             <CheckBox
-                android:id="@+id/chkGlideTyping"
+                android:id="@+id/chkHighContrast"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Glide Typing (scrie glisând degetul peste litere, 100% local)"
+                android:text="Mod Contrast Ridicat (accesibilitate)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- ==================== SECȚIUNEA: SUNET ȘI VIBRAȚIE ==================== -->
+        <LinearLayout
+            android:id="@+id/sectionFeedback"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/dted_panel"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCycleHaptic"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Vibrație: Discretă"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnCycleVisualStyle"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Efect: Glow"
+                    android:textColor="@color/dted_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <CheckBox
-                android:id="@+id/chkAutoCorrect"
+                android:id="@+id/chkSoundFeedback"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Autocorectare locală RO / FR / EN (anulare cu ↩ în sugestii)"
+                android:layout_marginTop="8dp"
+                android:text="Sunet la apăsarea tastelor"
                 android:textColor="@color/dted_text"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
-            <CheckBox
-                android:id="@+id/chkAutoCap"
+            <TextView
+                android:id="@+id/txtSoundVolumeLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Majuscule automate la început de propoziție"
-                android:textColor="@color/dted_text"
-                android:textSize="13sp" />
+                android:text="Volum sunet taste: 55%"
+                android:textColor="@color/dted_muted"
+                android:textSize="12sp" />
 
-            <CheckBox
-                android:id="@+id/chkDoubleSpace"
+            <SeekBar
+                android:id="@+id/seekSoundVolume"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Dublu-spațiu introduce punct și spațiu (. )"
-                android:textColor="@color/dted_text"
-                android:textSize="13sp" />
+                android:max="100"
+                android:progress="55" />
+
+            <TextView
+                android:id="@+id/txtLongPressLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Durată apăsare lungă (diacritice): 260 ms"
+                android:textColor="@color/dted_muted"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/seekLongPress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="320"
+                android:progress="80" />
 
             <CheckBox
                 android:id="@+id/chkBatterySaver"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:text="Mod economisire baterie (oprește animațiile și vibrațiile)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
+        </LinearLayout>
 
-            <Button
-                android:id="@+id/btnCycleSpaceSwipe"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+        <!-- ==================== SECȚIUNEA: DICTARE VOCALĂ OFFLINE ==================== -->
+        <LinearLayout
+            android:id="@+id/sectionVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/dted_panel"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/settingsModelStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Glisare pe Spațiu: Control cursor"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
-
-            <CheckBox
-                android:id="@+id/chkIncognito"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Mod Incognito (dezactivează învățarea și istoricul clipboard)"
                 android:textColor="@color/dted_text"
                 android:textSize="13sp" />
 
-            <!-- Scalare vectorială (Vector Resizable) -->
-            <TextView
-                android:id="@+id/txtScaleLabel"
+            <ProgressBar
+                android:id="@+id/settingsModelProgress"
+                style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Mărime tastatură (Vector Resizable): 100%"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:layout_height="8dp"
+                android:layout_marginTop="6dp"
+                android:max="100"
+                android:progressTint="@color/dted_accent"
+                android:visibility="gone" />
 
-            <SeekBar
-                android:id="@+id/seekScale"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="55"
-                android:progress="20" />
-
-            <!-- Layout & Mod afișare & NPU -->
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnCycleLayout"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:text="Layout: QWERTY"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnCycleViewMode"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Mod: Complet"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/btnToggleProvider"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Execuție: CPU ARM64 NEON+SDOT"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp" />
-
-            <!-- Compatibilitate Android și Sistem (Samsung, Xiaomi, vivo, OPPO, Pixel, AOSP) -->
-            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Compatibilitate Android și integrare sistem"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/txtAndroidCompatInfo"
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Whisper Turbo RO Q4_0 (offline)"
+                        android:textColor="@color/dted_text"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Descărcare automată de pe GitHub · 474 MB"
+                        android:textColor="@color/dted_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnModelEekRo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="@color/dted_accent"
+                    android:minHeight="36dp"
+                    android:text="Automat"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/chkCompactOnDictate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="@color/dted_muted"
-                android:textSize="11sp" />
+                android:layout_marginTop="10dp"
+                android:text="Pliază automat tastatura când dictezi"
+                android:textColor="@color/dted_text"
+                android:textSize="14sp" />
 
             <Button
-                android:id="@+id/btnSettingsBattery"
+                android:id="@+id/btnSettingsMicPerm"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Permisiune microfon"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSettingsImportUsb"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Baterie fundal: Elimină restricțiile OEM"
+                android:text="Importă model GGML (.bin) din telefon / USB"
                 android:textColor="@color/dted_text"
                 android:textSize="12sp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnSettingsSubtypes"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:text="Limbi sistem (RO/FR/EN)"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnSettingsAppInfo"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Detalii aplicație"
-                    android:textColor="@color/dted_text"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
             <Button
-                android:id="@+id/btnCheckAppUpdate"
+                android:id="@+id/btnSettingsAccessibility"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:backgroundTint="@color/dted_accent"
-                android:text="Caută actualizări aplicație (GitHub)"
-                android:textColor="@color/dted_on_accent"
+                android:text="Activează scrierea directă pentru Bulă (Accesibilitate)"
+                android:textColor="@color/dted_text"
                 android:textSize="12sp" />
-
-            <!-- Panou diagnostic hardware și motor ASR (Secțiunea 6.5) -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Diagnostic hardware și execuție ASR (onest)"
-                android:textColor="@color/dted_text"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/txtHardwareDiagnostic"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:background="@drawable/bg_editor_paper"
-                android:fontFamily="monospace"
-                android:padding="8dp"
-                android:textColor="@color/dted_text"
-                android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- Secțiunea 4: Dicționar personal, manuscrise, șabloane și confidențialitate -->
+        <!-- ==================== SECȚIUNEA: DICȚIONAR ȘI CONFIDENȚIALITATE ==================== -->
         <LinearLayout
+            android:id="@+id/sectionDictionary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:layout_marginBottom="16dp"
             android:background="@color/dted_panel"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="14dp"
+            android:visibility="gone">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Dicționar personal, șabloane și confidențialitate"
+                android:text="Termeni personali (nume proprii, termeni tehnici)"
                 android:textColor="@color/dted_text"
-                android:textSize="14sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <EditText
@@ -775,7 +966,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_editor_paper"
-                android:hint="Termeni: ex. Ion Popescu, Cluj-Napoca, ANAF"
+                android:hint="Ex: Ion Popescu, Cluj-Napoca, ANAF, UI/UX"
                 android:minHeight="44dp"
                 android:padding="10dp"
                 android:textColor="@color/dted_text"
@@ -805,16 +996,24 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Importă manuscris (.txt/.md)"
+                    android:text="Importă .txt/.md"
                     android:textColor="@color/dted_text"
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- Adăugare rapidă șablon / text shortcut -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Șabloane rapide (extindere la Space)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:orientation="horizontal">
 
                 <EditText
@@ -824,7 +1023,7 @@
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_editor_paper"
-                    android:hint="Abreviere (ex. adr)"
+                    android:hint="Abreviere"
                     android:minHeight="40dp"
                     android:padding="8dp"
                     android:textColor="@color/dted_text"
@@ -838,7 +1037,7 @@
                     android:layout_marginEnd="4dp"
                     android:layout_weight="2"
                     android:background="@drawable/bg_editor_paper"
-                    android:hint="Text extins automat la Space"
+                    android:hint="Text extins automat"
                     android:minHeight="40dp"
                     android:padding="8dp"
                     android:textColor="@color/dted_text"
@@ -856,25 +1055,148 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
+            <CheckBox
+                android:id="@+id/chkIncognito"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Mod Incognito (nu învață cuvinte și nu salvează clipboard)"
+                android:textColor="@color/dted_text"
+                android:textSize="13sp" />
+
             <Button
                 android:id="@+id/btnResetPersonalization"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Resetează personalizarea tastaturii (păstrează modelele locale)"
+                android:text="Resetează personalizarea tastaturii"
                 android:textColor="@color/dted_text"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/btnClearPersonalData"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="Șterge toate datele personale (clipboard, cuvinte învățate, termeni)"
+                android:layout_marginTop="6dp"
+                android:text="Șterge toate datele personale"
                 android:textColor="@color/dted_danger"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- ==================== SECȚIUNEA: SISTEM, ACTUALIZĂRI ȘI DIAGNOSTIC ==================== -->
+        <LinearLayout
+            android:id="@+id/sectionSystem"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/dted_panel"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnCheckAppUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:backgroundTint="@color/dted_accent"
+                android:text="Caută actualizări D&amp;Ted (GitHub)"
+                android:textColor="@color/dted_on_accent"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/txtImeSetupStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSettingsEnableIme"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="1. Activează"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnSettingsPickIme"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="2. Implicită"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtAndroidCompatInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textColor="@color/dted_muted"
                 android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnSettingsBattery"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Baterie fundal: Elimină restricțiile OEM"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSettingsAppInfo"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Detalii aplicație Android"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnToggleProvider"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Execuție: CPU ARM64 NEON+SDOT"
+                android:textColor="@color/dted_text"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Diagnostic tehnic (pentru depanare)"
+                android:textColor="@color/dted_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtHardwareDiagnostic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_editor_paper"
+                android:fontFamily="monospace"
+                android:padding="8dp"
+                android:textColor="@color/dted_text"
+                android:textSize="10.5sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

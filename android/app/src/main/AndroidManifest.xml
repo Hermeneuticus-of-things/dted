@@ -32,6 +32,12 @@
             android:exported="true"
             android:label="Setări D&amp;Ted" />
 
+        <activity
+            android:name=".SetupWizardActivity"
+            android:exported="false"
+            android:label="Configurare D&amp;Ted"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- D&Ted Keyboard Lab: ecran dedicat QA cu toate cele 10 tipuri de câmpuri Android -->
         <activity
             android:name=".KeyboardLabActivity"
