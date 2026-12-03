@@ -378,11 +378,11 @@ class LocalWhisperEngine(
                         segmentGeneration.incrementAndGet()
                     } else if (
                         speechDetectedInSegment &&
-                        segmentChunks >= 6 &&
-                        chunksSincePreview >= 10 &&
+                        segmentChunks >= 5 &&
+                        chunksSincePreview >= 7 &&
                         !isInterimBusy.get() &&
                         !isDecodingFinal &&
-                        HtpWhisperBridge.isModelInstalled(context)
+                        HardwareProfileDetector.detect(context).preferHtpV79Npu
                     ) {
                         toPreview = Pair(pcmBuffer.toByteArray(), segmentGeneration.get())
                         chunksSincePreview = 0
@@ -546,8 +546,8 @@ class LocalWhisperEngine(
                     decodeCount = decodeCount,
                 )
             }
-            val cpus = Runtime.getRuntime().availableProcessors()
-            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            val profile = HardwareProfileDetector.detect(context)
+            val threads = profile.recommendedThreads
             return AcceleratorTelemetry(
                 requestedModelId = reqModel,
                 activeModelId = activeModel,
@@ -619,8 +619,10 @@ class LocalWhisperEngine(
             } else {
                 ""
             }
+            val profile = HardwareProfileDetector.detect(context)
             return buildString {
                 appendLine("Dispozitiv: $deviceLabel · RAM $totalRamGb (liberi $availRamGb)")
+                appendLine("Profil hardware: ${profile.displayLabel}")
                 appendLine("Hardware detectat: $accelDetected")
                 appendLine(engineLine)
                 appendLine("Model activ: ${tel.activeModelId} · limbă=${tel.language}")
@@ -664,6 +666,8 @@ class LocalWhisperEngine(
 
         @Synchronized
         private fun tryGetOrLoadHtpNpu(context: Context, language: String): Long {
+            val profile = HardwareProfileDetector.detect(context)
+            if (!profile.preferHtpV79Npu) return 0L
             val files = HtpWhisperBridge.findModelFiles(context) ?: return 0L
             if (!HtpWhisperBridge.isNativeAvailable(context)) return 0L
             val desiredKey = RecognizerCacheKey(HtpWhisperBridge.MODEL_ID_HTP_V79, language.lowercase(), "qnn-htp-v79-fp16")
@@ -724,8 +728,8 @@ class LocalWhisperEngine(
             if (!WhisperCppBridge.isNativeAvailable()) {
                 throw IllegalStateException("Biblioteca nativă libdted_whisper.so lipsește din acest APK.")
             }
-            val cpus = Runtime.getRuntime().availableProcessors()
-            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            val profile = HardwareProfileDetector.detect(context)
+            val threads = profile.recommendedThreads
             Log.i(TAG, "Loading whisper.cpp GGML model=${resolved.spec.id} threads=$threads lang=$language")
             val ptr = WhisperCppBridge.nativeInit(resolved.modelPath)
             if (ptr == 0L) {
@@ -786,8 +790,8 @@ class LocalWhisperEngine(
             val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, requestedModelId)
                 ?: throw IllegalStateException("Descarcă mai întâi modelul vocal din Setări D&Ted.")
             val (ptr, spec) = getOrLoadWhisperCpp(context, resolved, requestedModelId, lang)
-            val cpus = Runtime.getRuntime().availableProcessors()
-            val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
+            val profile = HardwareProfileDetector.detect(context)
+            val threads = profile.recommendedThreads
             val chunks = splitIntoWhisperChunks(samples, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 20, minSearchSec = 14)
             val parts = mutableListOf<String>()
             var prompt = initialPrompt
