@@ -100,5 +100,16 @@ class RomanianTextProcessorTest {
 
         val normal = "Bună ziua, testăm dictarea vocală în limba română pe telefon."
         assertFalse(RomanianTextProcessor.isDegenerateRepetitionLoop(normal))
+        assertEquals("", RomanianTextProcessor.processDictatedChunk(loop1))
+    }
+
+    @Test
+    fun normalizesCommonRomglishTechPhoneticsAutomatically() {
+        assertEquals(
+            "toate root cause-urile și problemele de UI/UX când dispare tastatura pe GitHub",
+            RomanianTextProcessor.processDictatedChunk(
+                "toate rude cozurile și problemele de cris ux când dispareta statura pe githab",
+            ),
+        )
     }
 }
