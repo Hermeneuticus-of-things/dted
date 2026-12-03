@@ -162,6 +162,13 @@ class MainActivity : AppCompatActivity() {
             statusText.text = "Editor golit."
         }
         btnBubble.setOnClickListener { toggleFloatingBubble() }
+
+        // Prima pornire: dacă tastatura D&Ted nu este încă configurată ca implicită, deschide Wizard-ul simplu în 3 pași
+        val dismissed = DtedPrefs.prefs(this).getBoolean("wizard_dismissed", false)
+        val st = ImeSetupHelper.inspectStatus(this)
+        if (!dismissed && (!st.imeEnabled || !st.imeDefault)) {
+            startActivity(Intent(this, SetupWizardActivity::class.java))
+        }
     }
 
     private val modelProvisionListener: (AutoModelProvisioner.Snapshot) -> Unit = { snap ->
