@@ -1095,7 +1095,18 @@ class DtedInputMethodService : InputMethodService() {
         if (!selected.isNullOrEmpty()) {
             ic.commitText("", 1)
         } else {
-            ic.deleteSurroundingText(1, 0)
+            val before = ic.getTextBeforeCursor(16, 0)
+            val utf16Len = if (!before.isNullOrEmpty()) {
+                val bi = java.text.BreakIterator.getCharacterInstance()
+                val s = before.toString()
+                bi.setText(s)
+                val end = bi.last()
+                val prev = bi.previous()
+                if (prev != java.text.BreakIterator.DONE && end > prev) (end - prev) else 1
+            } else {
+                1
+            }
+            ic.deleteSurroundingText(utf16Len, 0)
         }
         updateAutoShift()
         updateSuggestions()
