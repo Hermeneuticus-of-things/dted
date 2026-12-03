@@ -883,21 +883,12 @@ class LocalWhisperEngine(
 
         private val METER_BARS = charArrayOf('▁', '▂', '▃', '▄', '▅', '▆', '▇', '█')
 
-        /** Formatează bara vizuală de nivel audio (0% jargon tehnic — fără „Whisper”/„Parakeet”). */
+        /** Formatează textul curat al barei de dictare (vumetrul grafic este desenat de VoicePulseView). */
         fun formatLiveMeter(level: Float, isWriting: Boolean, tick: Int): String {
-            if (isWriting) return "✎ Scriu…"
+            if (isWriting) return "Scriu…"
             val clamped = level.coerceIn(0f, 1f)
-            if (clamped < 0.08f) return "● ▁▁▁▁▁  Vorbește…"
-            val weights = floatArrayOf(0.55f, 0.85f, 1.0f, 0.80f, 0.50f)
-            val sb = StringBuilder("● ")
-            for (i in weights.indices) {
-                val wave = 0.75f + 0.25f * (((tick + i * 2) % 4) / 3f)
-                val idx = ((clamped * weights[i] * wave) * (METER_BARS.size - 1)).toInt()
-                    .coerceIn(1, METER_BARS.size - 1)
-                sb.append(METER_BARS[idx])
-            }
-            sb.append("  Te aud…")
-            return sb.toString()
+            if (clamped < 0.08f) return "Vorbește — te ascult…"
+            return "Te aud — dictează…"
         }
 
         fun splitIntoWhisperChunks(

@@ -10,7 +10,7 @@
     android:paddingEnd="4dp"
     android:paddingBottom="8dp">
 
-    <!-- Bara de stare dictare (DEASUPRA, ca tastele să nu sară!) -->
+    <!-- Bara de stare dictare (DEASUPRA, cu vumetru animat + buton opțional de pliere) -->
     <LinearLayout
         android:id="@+id/reviewBar"
         android:layout_width="match_parent"
@@ -19,8 +19,18 @@
         android:background="@drawable/bg_editor_paper"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="6dp"
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
         android:visibility="gone">
+
+        <com.dted.android.VoicePulseView
+            android:id="@+id/voicePulseView"
+            android:layout_width="52dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="10dp"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/txtReviewStatus"
@@ -31,6 +41,19 @@
             android:maxLines="2"
             android:textColor="@color/dted_text"
             android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/btnQuickCollapse"
+            android:layout_width="32dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_key_action"
+            android:contentDescription="Pliază tastatura"
+            android:gravity="center"
+            android:text="▾"
+            android:textColor="@color/dted_text"
+            android:textSize="14sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Bara Compactă de Dictare (~52 dp — lasă 90% din WhatsApp/Telegram vizibil!) -->

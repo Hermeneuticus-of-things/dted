@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        val mainVoicePulse = findViewById<VoicePulseView>(R.id.mainVoicePulse)
         engine = LocalWhisperEngine(
             context = this,
             onPartial = { partial ->
@@ -111,15 +112,31 @@ class MainActivity : AppCompatActivity() {
                     appendToEditor(cleaned)
                 }
             },
-            onStatus = { status -> statusText.text = status },
+            onStatus = { status ->
+                statusText.text = status
+                when {
+                    status.contains("Scriu", ignoreCase = true) || status.contains("Procesez", ignoreCase = true) ->
+                        mainVoicePulse.setMode(VoicePulseView.Mode.PROCESSING)
+                    engine.isListening && status.contains("Vorbește", ignoreCase = true) ->
+                        mainVoicePulse.setMode(VoicePulseView.Mode.LISTENING)
+                    !engine.isListening && status.isBlank() ->
+                        mainVoicePulse.setMode(VoicePulseView.Mode.IDLE)
+                }
+            },
             onStateChanged = { active ->
                 btnDictate.text = getString(if (active) R.string.btn_stop else R.string.btn_dictate)
+                mainVoicePulse.setMode(if (active) VoicePulseView.Mode.LISTENING else VoicePulseView.Mode.IDLE)
             },
             onElapsedSeconds = { sec ->
                 if (engine.isListening) {
                     val m = sec / 60
                     val s = sec % 60
                     btnDictate.text = "■ Oprește  %d:%02d".format(m, s)
+                }
+            },
+            onAudioLevel = { level ->
+                if (engine.isListening) {
+                    mainVoicePulse.updateAudioLevel(level)
                 }
             },
         )

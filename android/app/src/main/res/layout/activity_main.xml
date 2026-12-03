@@ -202,14 +202,29 @@
         android:textSize="16sp"
         android:textStyle="bold" />
 
-    <!-- Linie de stare -->
-    <TextView
-        android:id="@+id/statusText"
+    <!-- Linie de stare + vumetru animat -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/status_ready"
-        android:textColor="@color/dted_muted"
-        android:textSize="12sp" />
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.dted.android.VoicePulseView
+            android:id="@+id/mainVoicePulse"
+            android:layout_width="52dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="10dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/status_ready"
+            android:textColor="@color/dted_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
 
 </LinearLayout>
