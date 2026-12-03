@@ -1363,13 +1363,17 @@ class DtedInputMethodService : InputMethodService() {
         }, 2000L)
     }
 
-    private fun haptic(view: View) {
-        feedback(view, FeedbackManager.HapticEvent.KEY_TAP)
-    }
-
     private fun feedback(view: View?, event: FeedbackManager.HapticEvent) {
         FeedbackManager.performHaptic(this, view, event)
         FeedbackManager.performSound(this, event)
+        if (view != null && event != FeedbackManager.HapticEvent.KEY_TAP) {
+            (view.background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerTapIridescence()
+        }
+    }
+
+    private fun haptic(view: View) {
+        feedback(view, FeedbackManager.HapticEvent.KEY_TAP)
+        (view.background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerTapIridescence()
     }
 
     private fun deletePreviousWord() {
