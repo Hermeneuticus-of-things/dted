@@ -87,6 +87,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Permite accesul opțional la FastRPC Qualcomm (pe dispozitive SM8750/Snapdragon); required=false păstrează compatibilitatea universală -->
+        <uses-native-library
+            android:name="libcdsprpc.so"
+            android:required="false" />
     </application>
 
 </manifest>
