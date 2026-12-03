@@ -95,6 +95,7 @@ class DtedInputMethodService : InputMethodService() {
     private var hasLiveComposing: Boolean = false
     private var composingNeedsSpace: Boolean = false
     private var appliedKeyboardStyle: String = KeyboardThemeStyler.STYLE_STANDARD
+    private var suppressNextScalePrefRebuild: Boolean = false
 
     // Referințe in-place pentru actualizare rapidă de Shift FĂRĂ removeAllViews()!
     private val letterKeyBindings = mutableListOf<Triple<TextView, String, TextView?>>() // Main TV, base char, corner hint TV
@@ -110,8 +111,12 @@ class DtedInputMethodService : InputMethodService() {
     private var pendingLongPressRunnable: Runnable? = null
 
     // Ascultător live pe SharedPreferences: orice schimbare din Setări se aplică IMEDIAT, fără repornire!
-    private val livePrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+    private val livePrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         mainHandler.post {
+            if (key == "ime_scale_pct" && suppressNextScalePrefRebuild) {
+                suppressNextScalePrefRebuild = false
+                return@post
+            }
             if (rootView != null) {
                 syncPreferencesToState()
                 applyToolbarAndRowConfig()
@@ -597,17 +602,38 @@ class DtedInputMethodService : InputMethodService() {
         applyRowHeightsForScale(DtedPrefs.getScalePercent(this))
     }
 
-    private fun applyRowHeightsForScale(scalePct: Int) {
+    private fun applyRowHeightsForScale(scalePct: Int, updateFontsInPlace: Boolean = false) {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val orientFactor = if (isLandscape) 0.74f else 1.0f
         val scale = (scalePct.coerceIn(80, 135) / 100f) * orientFactor
         val mainRowH = dp((44 * scale).toInt().coerceIn(30, 64))
         val subRowH = dp((34 * scale).toInt().coerceIn(24, 50))
+        var changed = false
         listOf(row1, row2, row3, row4).forEach { r ->
-            r?.layoutParams = r?.layoutParams?.apply { height = mainRowH }
+            val lp = r?.layoutParams
+            if (lp != null && lp.height != mainRowH) {
+                lp.height = mainRowH
+                r.layoutParams = lp
+                changed = true
+            }
         }
         listOf(rowNumbers, rowDiacritics).forEach { r ->
-            r?.layoutParams = r?.layoutParams?.apply { height = subRowH }
+            val lp = r?.layoutParams
+            if (lp != null && lp.height != subRowH) {
+                lp.height = subRowH
+                r.layoutParams = lp
+                changed = true
+            }
+        }
+        if (updateFontsInPlace && changed) {
+            val keySp = (17f * (scalePct.coerceIn(80, 135) / 100f)).coerceIn(13f, 22f)
+            for ((tv, _, _) in letterKeyBindings) {
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, keySp)
+            }
+            val diacSp = (15f * (scalePct.coerceIn(80, 135) / 100f)).coerceIn(12f, 19f)
+            for ((tv, _) in diacriticKeyBindings) {
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, diacSp)
+            }
         }
     }
 
@@ -618,57 +644,64 @@ class DtedInputMethodService : InputMethodService() {
         val density = resources.displayMetrics.density
         var startRawY = 0f
         var startPct = 100
-        var lastAppliedPct = 100
+        var currentPct = 100
         var dragged = false
         var lastTapTime = 0L
+        var lastFrameMs = 0L
 
         handle.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
                     startRawY = event.rawY
                     startPct = DtedPrefs.getScalePercent(this)
-                    lastAppliedPct = startPct
+                    currentPct = startPct
                     dragged = false
-                    pill?.animate()?.alpha(0.95f)?.scaleX(1.35f)?.setDuration(80L)?.start()
+                    lastFrameMs = 0L
+                    pill?.animate()?.cancel()
+                    pill?.animate()?.alpha(0.95f)?.scaleX(1.35f)?.scaleY(1.25f)?.setDuration(70L)?.start()
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val deltaPx = startRawY - event.rawY // sus = pozitiv (mărește), jos = negativ (micșorează)
-                    if (!dragged && abs(deltaPx) > 6f * density) {
+                    val deltaPx = startRawY - event.rawY // sus = mărește, jos = micșorează (1:1 cu degetul)
+                    if (!dragged && abs(deltaPx) > 4f * density) {
                         dragged = true
                         FeedbackManager.performHaptic(this, v, FeedbackManager.HapticEvent.KEY_TAP)
                     }
                     if (dragged) {
-                        val deltaPct = (deltaPx / (3.0f * density)).toInt()
-                        val newPct = (startPct + deltaPct).coerceIn(80, 135)
-                        if (newPct != lastAppliedPct) {
-                            lastAppliedPct = newPct
-                            applyRowHeightsForScale(newPct)
-                            if (engine?.isListening != true) {
-                                showStatusBar("↕ Mărime tastatură: $newPct%  (dublu-tap = 100%)")
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - lastFrameMs >= 16L) {
+                            lastFrameMs = now
+                            // ~1.65 dp per 1% => cursa completă 80%..135% e fluidă și naturală (~90dp)
+                            val deltaPct = (deltaPx / (1.65f * density)).toInt()
+                            val newPct = (startPct + deltaPct).coerceIn(80, 135)
+                            if (newPct != currentPct) {
+                                currentPct = newPct
+                                applyRowHeightsForScale(newPct, updateFontsInPlace = true)
                             }
                         }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    pill?.animate()?.alpha(0.45f)?.scaleX(1f)?.setDuration(140L)?.start()
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    pill?.animate()?.cancel()
+                    pill?.animate()?.alpha(0.45f)?.scaleX(1f)?.scaleY(1f)?.setDuration(120L)?.start()
                     if (dragged) {
-                        DtedPrefs.setScalePercent(this, lastAppliedPct)
+                        suppressNextScalePrefRebuild = true
+                        DtedPrefs.setScalePercent(this, currentPct)
                         FeedbackManager.performHaptic(this, v, FeedbackManager.HapticEvent.SUGGESTION_CONFIRM)
-                        scheduleHideStatusIfIdle()
+                        lettersFrame?.post { captureKeyCenters() }
                     } else if (event.actionMasked == MotionEvent.ACTION_UP) {
                         val now = System.currentTimeMillis()
                         if (now - lastTapTime in 40L..320L) {
-                            // Dublu-tap pe mânerul de sus -> resetare rapidă la 100%
+                            // Dublu-tap pe mânerul de sus -> resetare silențioasă la 100%
                             lastTapTime = 0L
+                            suppressNextScalePrefRebuild = true
                             DtedPrefs.setScalePercent(this, 100)
-                            applyRowHeightsForScale(100)
+                            applyRowHeightsForScale(100, updateFontsInPlace = true)
                             FeedbackManager.performHaptic(this, v, FeedbackManager.HapticEvent.SUGGESTION_CONFIRM)
-                            if (engine?.isListening != true) {
-                                showStatusBar("↕ Mărime tastatură resetată: 100%")
-                                scheduleHideStatusIfIdle()
-                            }
+                            lettersFrame?.post { captureKeyCenters() }
                         } else {
                             lastTapTime = now
                         }
