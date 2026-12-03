@@ -1,6 +1,7 @@
 package com.dted.android
 
 import android.animation.ValueAnimator
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -32,6 +33,7 @@ import android.widget.TextView
 object KeyboardThemeStyler {
 
     const val STYLE_STANDARD = "standard"
+    const val STYLE_GLASS_HALLMARK = "glass_hallmark"
     const val STYLE_GLASS_DARK = "glass_dark"
     const val STYLE_GLASS_LIGHT = "glass_light"
     const val STYLE_GLASS_SAPPHIRE = "glass_sapphire"
@@ -63,7 +65,81 @@ object KeyboardThemeStyler {
         val shadowAlpha: Int,
     )
 
-    fun paletteFor(style: String): GlassPalette? = when (style) {
+    fun paletteFor(style: String, isDark: Boolean = true): GlassPalette? = when (style) {
+        STYLE_GLASS_HALLMARK -> if (isDark) {
+            // Paleta caldă Hallmark Întunecat (#1D1C1A / #2B2926 / #D9A066) cu optică Liquid Glass + irizații prismatice
+            GlassPalette(
+                rootTop = Color.parseColor("#ED1D1C1A"),
+                rootMid = Color.parseColor("#EA24221F"),
+                rootBottom = Color.parseColor("#F2171614"),
+                rootTopRim = Color.parseColor("#88F0D2A8"),
+                keyTop = Color.parseColor("#44524B42"),
+                keyMid = Color.parseColor("#2E3B362F"),
+                keyBottom = Color.parseColor("#382B2926"),
+                actionTop = Color.parseColor("#363E3A34"),
+                actionMid = Color.parseColor("#242B2824"),
+                actionBottom = Color.parseColor("#3022201D"),
+                accentTop = Color.parseColor("#F2E8B982"),
+                accentMid = Color.parseColor("#E6D9A066"),
+                accentBottom = Color.parseColor("#DCBE844A"),
+                reviewTop = Color.parseColor("#404A443C"),
+                reviewMid = Color.parseColor("#2A332F29"),
+                reviewBottom = Color.parseColor("#34262422"),
+                specularTop = Color.parseColor("#78FFF6E8"),
+                causticBottom = Color.parseColor("#48E8B982"),
+                pressedGlow = Color.parseColor("#60FFEAD0"),
+                iridescenceColors = intArrayOf(
+                    Color.parseColor("#CCFFF8ED"), // perlă caldă
+                    Color.parseColor("#9CFDE68A"), // auriu Hallmark
+                    Color.parseColor("#8867E8F9"), // cyan prismatic
+                    Color.parseColor("#84D8B4FE"), // lavandă fină
+                    Color.parseColor("#8CFDA4AF"), // roz-șampanie
+                    Color.parseColor("#A4F0B97A"), // chihlimbar
+                    Color.parseColor("#CCFFF8ED"),
+                ),
+                textColor = Color.parseColor("#E9E4DA"),
+                mutedTextColor = Color.parseColor("#B5ADA0"),
+                onAccentTextColor = Color.parseColor("#1D1C1A"),
+                shadowAlpha = 72,
+            )
+        } else {
+            // Paleta caldă Hallmark Luminos (#F6F4EF / #FFFDF8 / #8A5A2B) cu optică Liquid Glass + irizații prismatice
+            GlassPalette(
+                rootTop = Color.parseColor("#EEF6F4EF"),
+                rootMid = Color.parseColor("#EAECE8DF"),
+                rootBottom = Color.parseColor("#F0E5DFD3"),
+                rootTopRim = Color.parseColor("#E0FFFDF8"),
+                keyTop = Color.parseColor("#F5FFFDF8"),
+                keyMid = Color.parseColor("#DCF8F4EB"),
+                keyBottom = Color.parseColor("#E4EFE9DC"),
+                actionTop = Color.parseColor("#E0ECE6DA"),
+                actionMid = Color.parseColor("#C8E2DACB"),
+                actionBottom = Color.parseColor("#D4D9D0BE"),
+                accentTop = Color.parseColor("#F0A67240"),
+                accentMid = Color.parseColor("#E68A5A2B"),
+                accentBottom = Color.parseColor("#DC734921"),
+                reviewTop = Color.parseColor("#F2FFFDF8"),
+                reviewMid = Color.parseColor("#E0F6F2E8"),
+                reviewBottom = Color.parseColor("#E6ECE6D8"),
+                specularTop = Color.parseColor("#D6FFFFFF"),
+                causticBottom = Color.parseColor("#4CD9A066"),
+                pressedGlow = Color.parseColor("#78FFFDF8"),
+                iridescenceColors = intArrayOf(
+                    Color.parseColor("#FAFFFDF8"), // cristal cald
+                    Color.parseColor("#A8F59E0B"), // auriu cald
+                    Color.parseColor("#9838BDF8"), // cyan irizat
+                    Color.parseColor("#94A78BFA"), // lavandă opal
+                    Color.parseColor("#98FB7185"), // roz-perlă
+                    Color.parseColor("#A4D9A066"), // bronz Hallmark
+                    Color.parseColor("#FAFFFDF8"),
+                ),
+                textColor = Color.parseColor("#2A2723"),
+                mutedTextColor = Color.parseColor("#645D55"),
+                onAccentTextColor = Color.parseColor("#FFFFFF"),
+                shadowAlpha = 30,
+            )
+        }
+
         STYLE_GLASS_DARK -> GlassPalette(
             rootTop = Color.parseColor("#EB0D111A"),
             rootMid = Color.parseColor("#E8131926"),
@@ -503,15 +579,18 @@ object KeyboardThemeStyler {
         shadowAlpha = p.shadowAlpha,
     )
 
+    private fun isNightMode(view: View): Boolean =
+        (view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
     fun applyToKeyboardRoot(root: View, style: String, accentIds: Set<Int>, actionIds: Set<Int>, reviewBarId: Int) {
-        val p = paletteFor(style) ?: return
+        val p = paletteFor(style, isNightMode(root)) ?: return
         val density = root.resources.displayMetrics.density
         root.background = LiquidGlassPanelDrawable(p, density)
         applyRecursive(root, p, density, accentIds, actionIds, reviewBarId)
     }
 
     fun applySingleButton(tv: TextView, style: String, isAccent: Boolean, isAction: Boolean) {
-        val p = paletteFor(style) ?: return
+        val p = paletteFor(style, isNightMode(tv)) ?: return
         val density = tv.resources.displayMetrics.density
         when {
             isAccent -> {
