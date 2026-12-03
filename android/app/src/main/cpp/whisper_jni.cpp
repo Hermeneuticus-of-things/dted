@@ -1,10 +1,15 @@
 #include <jni.h>
+#include <android/log.h>
 #include <algorithm>
 #include <string>
 #include <vector>
 #include "whisper.h"
+#include "ggml-backend.h"
 
 namespace {
+
+constexpr const char* kTag = "DtedWhisperJni";
+std::string g_activeBackend = "CPU ARM64 NEON";
 
 std::string jstringToStd(JNIEnv* env, jstring jstr) {
     if (!jstr) return "";
@@ -13,6 +18,38 @@ std::string jstringToStd(JNIEnv* env, jstring jstr) {
     std::string out(chars);
     env->ReleaseStringUTFChars(jstr, chars);
     return out;
+}
+
+std::string detectGgmlBackends(bool gpuEnabled) {
+    std::string npu;
+    std::string cpu;
+    const size_t n = ggml_backend_dev_count();
+    for (size_t i = 0; i < n; ++i) {
+        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        if (!dev) continue;
+        const char* name = ggml_backend_dev_name(dev);
+        const char* desc = ggml_backend_dev_description(dev);
+        const auto type = ggml_backend_dev_type(dev);
+        std::string label = name ? name : "unknown";
+        if (desc && desc[0] != '\0') {
+            label += " (";
+            label += desc;
+            label += ")";
+        }
+        if (gpuEnabled && (type == GGML_BACKEND_DEVICE_TYPE_GPU ||
+                           type == GGML_BACKEND_DEVICE_TYPE_IGPU ||
+                           type == GGML_BACKEND_DEVICE_TYPE_ACCEL)) {
+            if (!npu.empty()) npu += ", ";
+            npu += label;
+        } else if (type == GGML_BACKEND_DEVICE_TYPE_CPU) {
+            if (!cpu.empty()) cpu += ", ";
+            cpu += label;
+        }
+    }
+    if (!npu.empty()) {
+        return "NPU " + npu + " + fallback " + (cpu.empty() ? "CPU ARM64 NEON" : cpu);
+    }
+    return cpu.empty() ? "CPU ARM64 NEON" : cpu;
 }
 
 }  // namespace
@@ -29,12 +66,37 @@ Java_com_dted_android_WhisperCppBridge_nativeInit(
     if (path.empty()) return 0L;
 
     struct whisper_context_params cparams = whisper_context_default_params();
-    cparams.use_gpu = false;
-    // Pe CPU ARM64, flash_attn = false evită fallback-ul lent și permite audio_ctx dinamic rapid
+    // În whisper.cpp v1.9.6 cu GGML_HEXAGON=ON, use_gpu=true activează backend-ul nativ
+    // ggml-hexagon (Qualcomm Hexagon HTP NPU) și face fallback automat pe CPU ARM64 NEON
+    // dacă dispozitivul nu are Hexagon HTP sau FastRPC.
+    cparams.use_gpu = true;
     cparams.flash_attn = false;
 
     struct whisper_context* ctx = whisper_init_from_file_with_params(path.c_str(), cparams);
+    if (ctx) {
+        g_activeBackend = detectGgmlBackends(true);
+        __android_log_print(ANDROID_LOG_INFO, kTag, "whisper.cpp v1.9.6 initialized: %s", g_activeBackend.c_str());
+        return reinterpret_cast<jlong>(ctx);
+    }
+
+    // Fallback explicit pe CPU ARM64 NEON dacă inițializarea NPU/GPU eșuează
+    __android_log_print(ANDROID_LOG_WARN, kTag, "Accelerator init failed; falling back to CPU ARM64 NEON");
+    cparams.use_gpu = false;
+    cparams.flash_attn = false;
+    ctx = whisper_init_from_file_with_params(path.c_str(), cparams);
+    if (ctx) {
+        g_activeBackend = detectGgmlBackends(false);
+        __android_log_print(ANDROID_LOG_INFO, kTag, "whisper.cpp v1.9.6 CPU fallback initialized: %s", g_activeBackend.c_str());
+    }
     return reinterpret_cast<jlong>(ctx);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_dted_android_WhisperCppBridge_nativeGetBackendInfo(
+    JNIEnv* env,
+    jobject /* thiz */
+) {
+    return env->NewStringUTF(g_activeBackend.c_str());
 }
 
 JNIEXPORT jstring JNICALL

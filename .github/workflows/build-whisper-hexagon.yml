@@ -1,0 +1,90 @@
+name: Build whisper.cpp v1.9.6 ARM64 + Qualcomm Hexagon HTP NPU
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/whisper-v196-hexagon-npu
+    paths:
+      - ".github/workflows/build-whisper-hexagon.yml"
+      - "android/app/src/main/cpp/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-hexagon-npu:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/snapdragon-toolchain/arm64-android:v0.8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Snapdragon toolchain environment
+        run: |
+          env | grep -iE 'ANDROID|NDK|HEXAGON|TOOLCHAIN|SDK' || true
+          ls -la /opt || true
+
+      - name: Clone whisper.cpp v1.9.6
+        run: |
+          git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git /tmp/whisper.cpp
+
+      - name: Build libdted_whisper.so + libggml-htp-v*.so (whisper.cpp v1.9.6 + GGML_HEXAGON=ON)
+        run: |
+          NDK_DIR="${ANDROID_NDK_ROOT:-${ANDROID_NDK:-${ANDROID_NDK_HOME:-$(find /opt /root /usr -maxdepth 3 -name 'android.toolchain.cmake' 2>/dev/null | head -n 1 | xargs -r dirname | xargs -r dirname | xargs -r dirname)}}}"
+          HEX_SDK="${HEXAGON_SDK_ROOT:-$(find /opt /root -maxdepth 3 -name 'hexagon_sdk.json' 2>/dev/null | head -n 1 | xargs -r dirname)}"
+          echo "NDK_DIR=$NDK_DIR"
+          echo "HEX_SDK=$HEX_SDK"
+
+          cmake -S android/app/src/main/cpp -B /tmp/build-hexagon \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod+i8mm" \
+            -DCMAKE_CXX_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod+i8mm" \
+            -DWHISPER_CPP_DIR=/tmp/whisper.cpp \
+            -DDTED_ENABLE_HEXAGON=ON \
+            -DHEXAGON_SDK_ROOT="$HEX_SDK"
+
+          cmake --build /tmp/build-hexagon --target dted_whisper -j$(nproc)
+
+          mkdir -p /tmp/hexagon-out
+          cp /tmp/build-hexagon/libdted_whisper.so /tmp/hexagon-out/
+          find /tmp/build-hexagon -name 'libggml-htp-v*.so' -exec cp -v {} /tmp/hexagon-out/ \;
+
+          # Also build standalone whisper-cli for direct ADB benchmarking on vivo X200 Ultra
+          cmake -S /tmp/whisper.cpp -B /tmp/build-cli \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod+i8mm" \
+            -DCMAKE_CXX_FLAGS="-O3 -march=armv8.2-a+fp16+dotprod+i8mm" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_HEXAGON=ON \
+            -DHEXAGON_SDK_ROOT="$HEX_SDK" \
+            -DWHISPER_BUILD_EXAMPLES=ON \
+            -DWHISPER_BUILD_TESTS=OFF \
+            -DWHISPER_BUILD_SERVER=OFF
+          cmake --build /tmp/build-cli --target whisper-cli -j$(nproc)
+          find /tmp/build-cli -name 'whisper-cli' -type f -exec cp -v {} /tmp/hexagon-out/ \;
+
+          STRIP_BIN="$(find "$NDK_DIR/toolchains/llvm/prebuilt" -name 'llvm-strip' | head -n 1)"
+          if [ -n "$STRIP_BIN" ]; then
+            "$STRIP_BIN" --strip-unneeded /tmp/hexagon-out/libdted_whisper.so
+            "$STRIP_BIN" --strip-unneeded /tmp/hexagon-out/whisper-cli || true
+          fi
+          ls -lh /tmp/hexagon-out/
+          cd /tmp/hexagon-out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Upload Hexagon NPU native libraries & CLI
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisper-v1.9.6-hexagon-arm64
+          path: /tmp/hexagon-out/*
+          retention-days: 14
