@@ -481,18 +481,35 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/keyEnter"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_margin="2dp"
-                android:layout_weight="1.6"
-                android:background="@drawable/bg_key_accent"
-                android:gravity="center"
-                android:text="↵"
-                android:textColor="@color/dted_on_accent"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:layout_weight="1.6">
+
+                <TextView
+                    android:id="@+id/keyEnter"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_key_accent"
+                    android:gravity="center"
+                    android:text="↵"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:alpha="0.78"
+                    android:importantForAccessibility="no"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="4dp"
+                    android:text="☺"
+                    android:textColor="@color/dted_on_accent"
+                    android:textSize="9sp" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 

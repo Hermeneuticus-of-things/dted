@@ -481,6 +481,19 @@ class DtedInputMethodService : InputMethodService() {
             haptic(it)
             handleEnter()
         }
+        keyEnter?.setOnLongClickListener {
+            feedback(it, FeedbackManager.HapticEvent.LONG_PRESS)
+            toggleAuxPanel(AuxPanelType.EMOJI)
+            true
+        }
+        btnCompactSend?.setOnLongClickListener {
+            feedback(it, FeedbackManager.HapticEvent.LONG_PRESS)
+            state.compactVoiceMode = false
+            updateCompactModeVisibility()
+            activeAuxPanel = AuxPanelType.EMOJI
+            updateAuxPanelVisibility()
+            true
+        }
 
         syncPreferencesToState()
         applyToolbarAndRowConfig()
@@ -706,6 +719,7 @@ class DtedInputMethodService : InputMethodService() {
             AuxPanelType.NUMPAD -> buildNumpadPanel(panel)
             AuxPanelType.NONE -> {}
         }
+        applyKeyboardGlassStyle()
         updateSuggestions()
     }
 
@@ -714,28 +728,38 @@ class DtedInputMethodService : InputMethodService() {
         val catRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         cats.forEachIndexed { idx, (icon, _) ->
             catRow.addView(
-                makeKeyView(icon, 1f, isAction = true, highlighted = idx == emojiCategoryIndex, textSp = 16f) {
+                makeKeyView(icon, 1f, isAction = true, highlighted = idx == emojiCategoryIndex, textSp = 15f) {
                     emojiCategoryIndex = idx
                     updateAuxPanelVisibility()
                 },
             )
         }
         catRow.addView(
-            makeKeyView("ABC", 1.2f, isAction = true, textSp = 12f) {
+            makeKeyView("⌫", 1.1f, isAction = true, textSp = 15f) {
+                deleteOneChar()
+            },
+        )
+        catRow.addView(
+            makeKeyView("ABC", 1.25f, isAction = true, textSp = 12f) {
                 activeAuxPanel = AuxPanelType.NONE
                 updateAuxPanelVisibility()
             },
         )
         panel.addView(catRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(38)))
 
+        val scroll = ScrollView(this)
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val emojis = cats[emojiCategoryIndex.coerceIn(0, cats.lastIndex)].second
         for (chunk in emojis.chunked(8)) {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (e in chunk) {
                 r.addView(makeKeyView(e, 1f, isAction = false, textSp = 20f) { commitChar(e) })
             }
-            panel.addView(r, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
+            grid.addView(r, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)))
         }
+        scroll.addView(grid)
+        val gridH = (cachedLettersHeight - dp(40)).coerceAtLeast(dp(140))
+        panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, gridH))
     }
 
     private fun buildClipboardPanel(panel: LinearLayout) {
