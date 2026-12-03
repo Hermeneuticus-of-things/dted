@@ -566,13 +566,12 @@
                     android:textSize="11sp" />
 
                 <Button
-                    android:id="@+id/btnGlassDark"
+                    android:id="@+id/btnGlassHallmark"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:text="Glass Negru"
+                    android:text="Glass Hallmark"
                     android:textColor="@color/dted_text"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -584,12 +583,25 @@
                 android:orientation="horizontal">
 
                 <Button
+                    android:id="@+id/btnGlassDark"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:padding="4dp"
+                    android:text="Glass Negru"
+                    android:textColor="@color/dted_text"
+                    android:textSize="11sp" />
+
+                <Button
                     android:id="@+id/btnGlassLight"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
+                    android:padding="4dp"
                     android:text="Glass Luminos"
                     android:textColor="@color/dted_text"
                     android:textSize="11sp" />
@@ -600,6 +612,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:padding="4dp"
                     android:text="Glass Safir"
                     android:textColor="@color/dted_text"
                     android:textSize="11sp" />
