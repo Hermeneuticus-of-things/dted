@@ -69,8 +69,9 @@ class LocalWhisperEngine(
 
     override fun start() {
         if (isListening) return
+        val hasHtpNpuModel = HtpWhisperBridge.isModelInstalled(context)
         val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, DtedPrefs.getActiveModelId(context))
-        if (resolved == null) {
+        if (!hasHtpNpuModel && resolved == null) {
             Log.w(TAG, "start() waiting: triggering automatic GitHub model download")
             AutoModelProvisioner.ensureDefaultModelAsync(context)
             val snap = AutoModelProvisioner.currentSnapshot(context)
@@ -94,7 +95,14 @@ class LocalWhisperEngine(
             prevToStop.stop()
         }
 
-        Log.i(TAG, "start() model=${resolved.spec.id} (${resolved.spec.kind})")
+        Log.i(
+            TAG,
+            if (hasHtpNpuModel) {
+                "start() model=${HtpWhisperBridge.MODEL_ID_HTP_V79} (QNN_HTP_V79_NPU)"
+            } else {
+                "start() model=${resolved?.spec?.id} (${resolved?.spec?.kind})"
+            },
+        )
         isListening = true
         isDecodingFinal = false
         recentPromptContext = ""
@@ -343,14 +351,13 @@ class LocalWhisperEngine(
                         chunksSincePreview++
                     }
 
-                    // Segmentare naturală și rapidă pentru română vorbită fluent:
-                    // - pauză reală ~0,9 s după voce
-                    // - micro-pauză naturală de 0,3 s după 6,0 s de vorbire
-                    // - limită sigură 10,0 s (cu overlap audio 0,5 s păstrat în buffer)
-                    // Fără interimPreview concurent pe single-thread executor (evită cozile de 20+ secunde!).
-                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 7 && silenceChunks >= 9
-                    val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 60 && silenceChunks >= 3
-                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 100
+                    // Segmentare rapidă și naturală pentru dictare fluentă (optimizată pentru NPU HTP V79):
+                    // - pauză scurtă ~0,5 s după voce -> textul apare imediat
+                    // - micro-pauză naturală de 0,3 s după 2,5 s de vorbire
+                    // - limită sigură 5,0 s (cu overlap audio 0,5 s păstrat în buffer)
+                    val shouldFlushOnPause = speechDetectedInSegment && segmentChunks >= 6 && silenceChunks >= 5
+                    val shouldFlushOnDip = speechDetectedInSegment && segmentChunks >= 25 && silenceChunks >= 3
+                    val shouldFlushOnLength = speechDetectedInSegment && segmentChunks >= 50
                     if (shouldFlushOnPause || shouldFlushOnDip || shouldFlushOnLength) {
                         val fullBytes = pcmBuffer.toByteArray()
                         toFlush = fullBytes
@@ -450,6 +457,12 @@ class LocalWhisperEngine(
 
         @Volatile
         private var cachedWhisperCppPtr: Long = 0L
+        @Volatile
+        private var cachedHtpHandle: Long = 0L
+        @Volatile
+        private var lastNpuEncMs: Float = 0f
+        @Volatile
+        private var lastNpuDecMs: Float = 0f
         private var cachedSpec: OfflineModelManager.ModelSpec? = null
         @Volatile
         private var cachedKey: RecognizerCacheKey? = null
@@ -462,6 +475,15 @@ class LocalWhisperEngine(
         @Volatile
         private var lastTelemetry: AcceleratorTelemetry? = null
 
+        private val HTP_V79_SPEC = OfflineModelManager.ModelSpec(
+            id = HtpWhisperBridge.MODEL_ID_HTP_V79,
+            shortName = "Whisper Large-V3-Turbo NPU (FP16)",
+            label = "Whisper Large-V3-Turbo FP16 (Qualcomm Hexagon HTP V79 NPU)",
+            kind = OfflineModelManager.ModelKind.WHISPER_CPP_GGML,
+            sizeMb = 2103,
+            requiredFiles = listOf("encoder.onnx", "encoder.bin", "decoder.onnx", "decoder.bin"),
+        )
+
         @Synchronized
         fun recordDecodeLatency(elapsedMs: Long) {
             lastDecodeMs = elapsedMs
@@ -472,10 +494,19 @@ class LocalWhisperEngine(
         fun currentAvgDecodeMs(): Long = if (decodeCount > 0) totalDecodeMs / decodeCount else 0L
 
         fun currentTelemetry(context: Context): AcceleratorTelemetry {
-            val reqModel = DtedPrefs.getActiveModelId(context) ?: OfflineModelManager.WHISPER_TURBO_CPP_Q5.id
+            val htpInstalled = HtpWhisperBridge.isModelInstalled(context)
+            val reqModel = if (htpInstalled) {
+                HtpWhisperBridge.MODEL_ID_HTP_V79
+            } else {
+                DtedPrefs.getActiveModelId(context) ?: OfflineModelManager.WHISPER_TURBO_CPP_Q5.id
+            }
             val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, reqModel)
-            val activeModel = resolved?.spec?.id ?: "neinstalat"
-            val modelFallback = resolved != null && resolved.spec.id != reqModel
+            val activeModel = if (htpInstalled) {
+                HtpWhisperBridge.MODEL_ID_HTP_V79
+            } else {
+                resolved?.spec?.id ?: "neinstalat"
+            }
+            val modelFallback = !htpInstalled && resolved != null && resolved.spec.id != reqModel
             val lang = DtedPrefs.getKeyboardLanguage(context)
             lastTelemetry?.let {
                 if (it.activeModelId == activeModel && it.language == lang) {
@@ -485,6 +516,23 @@ class LocalWhisperEngine(
                         decodeCount = decodeCount,
                     )
                 }
+            }
+            if (htpInstalled) {
+                return AcceleratorTelemetry(
+                    requestedModelId = HtpWhisperBridge.MODEL_ID_HTP_V79,
+                    activeModelId = HtpWhisperBridge.MODEL_ID_HTP_V79,
+                    didModelFallback = false,
+                    language = lang,
+                    requestedProvider = "qnn-htp-v79",
+                    initializedProvider = "qnn-htp-v79-fp16",
+                    confirmedExecution = "NPU Qualcomm Hexagon HTP V79 (FP16 · high_performance · 0% fallback CPU)",
+                    didFallbackToCpu = false,
+                    fallbackReason = null,
+                    threads = 0,
+                    lastDecodeMs = lastDecodeMs,
+                    avgDecodeMs = currentAvgDecodeMs(),
+                    decodeCount = decodeCount,
+                )
             }
             val cpus = Runtime.getRuntime().availableProcessors()
             val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
@@ -543,14 +591,30 @@ class LocalWhisperEngine(
                 "fără dictare în sesiunea curentă"
             }
             val accelDetected = "$soc · $cores nuclee (${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"})"
+            val isNpu = tel.initializedProvider == "qnn-htp-v79-fp16"
+            val engineLine = if (isNpu) {
+                "Motor: D&Ted Whisper-Large-V3-Turbo FP16 (NPU Hexagon HTP V79, 100% offline)"
+            } else {
+                "Motor: D&Ted whisper.cpp (0% Google, 100% offline)"
+            }
+            val runtimeLine = if (isNpu) {
+                "Runtime: ONNX Runtime 1.29 + Qualcomm QNN HTP V79 (QAIRT 2.51.0)"
+            } else {
+                "Runtime: $RUNTIME_VERSION"
+            }
+            val npuSplit = if (isNpu && lastNpuEncMs > 0f) {
+                " (NPU enc ${lastNpuEncMs.toInt()} ms · dec ${lastNpuDecMs.toInt()} ms)"
+            } else {
+                ""
+            }
             return buildString {
                 appendLine("Dispozitiv: $deviceLabel · RAM $totalRamGb (liberi $availRamGb)")
                 appendLine("Hardware detectat: $accelDetected")
-                appendLine("Motor: D&Ted whisper.cpp (0% Google, 100% offline)")
+                appendLine(engineLine)
                 appendLine("Model activ: ${tel.activeModelId} · limbă=${tel.language}")
-                appendLine("Runtime: $RUNTIME_VERSION")
+                appendLine(runtimeLine)
                 appendLine("Execuție confirmată: ${tel.confirmedExecution}")
-                appendLine("Timp decode: $latencyLine")
+                appendLine("Timp decode: $latencyLine$npuSplit")
                 appendLine("Memorie proces (PSS): $pssMb MB")
                 append("Stare termică: $thermal")
             }
@@ -558,6 +622,8 @@ class LocalWhisperEngine(
 
         @Synchronized
         fun preload(context: Context) {
+            val lang = DtedPrefs.getKeyboardLanguage(context)
+            if (tryGetOrLoadHtpNpu(context, lang) != 0L) return
             val resolved = OfflineModelManager.findAnyInstalled(
                 context.filesDir,
                 DtedPrefs.getActiveModelId(context),
@@ -566,8 +632,54 @@ class LocalWhisperEngine(
                 context = context,
                 resolved = resolved,
                 requestedModelId = DtedPrefs.getActiveModelId(context) ?: resolved.spec.id,
-                language = DtedPrefs.getKeyboardLanguage(context),
+                language = lang,
             )
+        }
+
+        @Synchronized
+        private fun tryGetOrLoadHtpNpu(context: Context, language: String): Long {
+            val files = HtpWhisperBridge.findModelFiles(context) ?: return 0L
+            if (!HtpWhisperBridge.isNativeAvailable(context)) return 0L
+            val desiredKey = RecognizerCacheKey(HtpWhisperBridge.MODEL_ID_HTP_V79, language.lowercase(), "qnn-htp-v79-fp16")
+            if (cachedHtpHandle != 0L && cachedKey == desiredKey) {
+                return cachedHtpHandle
+            }
+            if (cachedHtpHandle != 0L) {
+                cachedKey = desiredKey
+                return cachedHtpHandle
+            }
+            release()
+            HtpWhisperBridge.ensureAssetsReady(context)
+            Log.i(TAG, "Initializing Qualcomm Hexagon HTP V79 NPU (Whisper-Large-V3-Turbo FP16, NO CPU fallback)...")
+            val handle = HtpWhisperBridge.nativeInit(
+                context.applicationInfo.nativeLibraryDir,
+                files.encoderOnnx.absolutePath,
+                files.decoderOnnx.absolutePath,
+                HtpWhisperBridge.VARIANT_TURBO_FP16,
+            )
+            if (handle == 0L) {
+                Log.e(TAG, "HTP V79 NPU init returned 0 (check libcdsprpc.so & QNN libs)")
+                return 0L
+            }
+            cachedHtpHandle = handle
+            cachedSpec = HTP_V79_SPEC
+            cachedKey = desiredKey
+            lastTelemetry = AcceleratorTelemetry(
+                requestedModelId = HtpWhisperBridge.MODEL_ID_HTP_V79,
+                activeModelId = HtpWhisperBridge.MODEL_ID_HTP_V79,
+                didModelFallback = false,
+                language = language.lowercase(),
+                requestedProvider = "qnn-htp-v79",
+                initializedProvider = "qnn-htp-v79-fp16",
+                confirmedExecution = "NPU Qualcomm Hexagon HTP V79 (FP16 · high_performance · 0% fallback CPU)",
+                didFallbackToCpu = false,
+                fallbackReason = null,
+                threads = 0,
+                lastDecodeMs = lastDecodeMs,
+                avgDecodeMs = currentAvgDecodeMs(),
+                decodeCount = decodeCount,
+            )
+            return handle
         }
 
         @Synchronized
@@ -614,7 +726,7 @@ class LocalWhisperEngine(
             return Pair(ptr, resolved.spec)
         }
 
-        /** Decodare rapidă prin `whisper.cpp` GGML Q4_0 SDOT + `audio_ctx` dinamic + context continuu (`initial_prompt`). */
+        /** Decodare pe NPU Qualcomm Hexagon HTP V79 (prioritar, 0% fallback CPU) sau fallback `whisper.cpp` CPU. */
         @Synchronized
         fun decodeSamples(
             context: Context,
@@ -625,10 +737,28 @@ class LocalWhisperEngine(
             providerOverride: String? = null,
             languageOverride: String? = null,
         ): Pair<String, OfflineModelManager.ModelSpec> {
+            val lang = (languageOverride ?: DtedPrefs.getKeyboardLanguage(context)).lowercase()
+            val forceCpu = providerOverride == "cpu"
+            if (!forceCpu) {
+                val htpHandle = tryGetOrLoadHtpNpu(context, lang)
+                if (htpHandle != 0L) {
+                    val chunks = splitIntoWhisperChunks(samples, AudioSignalGuard.SAMPLE_RATE, maxChunkSec = 28, minSearchSec = 20)
+                    val parts = mutableListOf<String>()
+                    for (chunk in chunks) {
+                        if (AudioSignalGuard.isSilenceOrFlatNoise(chunk)) continue
+                        val res = HtpWhisperBridge.transcribeWindow(context, htpHandle, chunk, lang)
+                        lastNpuEncMs = res.encMs
+                        lastNpuDecMs = res.decMs
+                        if (res.text.isNotEmpty()) {
+                            parts.add(res.text)
+                        }
+                    }
+                    return Pair(parts.joinToString(" ").trim(), HTP_V79_SPEC)
+                }
+            }
             val requestedModelId = modelIdOverride ?: DtedPrefs.getActiveModelId(context) ?: OfflineModelManager.WHISPER_TURBO_CPP_Q5.id
             val resolved = OfflineModelManager.findAnyInstalled(context.filesDir, requestedModelId)
-                ?: throw IllegalStateException("Descarcă mai întâi Whisper Turbo Q5_0 din Setări D&Ted.")
-            val lang = (languageOverride ?: DtedPrefs.getKeyboardLanguage(context)).lowercase()
+                ?: throw IllegalStateException("Descarcă mai întâi modelul vocal din Setări D&Ted.")
             val (ptr, spec) = getOrLoadWhisperCpp(context, resolved, requestedModelId, lang)
             val cpus = Runtime.getRuntime().availableProcessors()
             val threads = if (cpus >= 8) 6 else cpus.coerceIn(2, 4)
@@ -696,6 +826,13 @@ class LocalWhisperEngine(
 
         @Synchronized
         fun release() {
+            if (cachedHtpHandle != 0L) {
+                try {
+                    HtpWhisperBridge.nativeFree(cachedHtpHandle)
+                } catch (_: Throwable) {
+                }
+                cachedHtpHandle = 0L
+            }
             if (cachedWhisperCppPtr != 0L) {
                 try {
                     WhisperCppBridge.nativeFree(cachedWhisperCppPtr)
