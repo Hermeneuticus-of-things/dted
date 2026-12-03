@@ -1,7 +1,30 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val releaseSigningProps = Properties().apply {
+    val candidates = listOf(
+        rootProject.file("signing.properties"),
+        file("${System.getProperty("user.home")}/.dted-signing/signing.properties"),
+    )
+    candidates.firstOrNull { it.exists() }?.let { f ->
+        FileInputStream(f).use { load(it) }
+    }
+}
+
+val envKeystoreFile = System.getenv("DTED_KEYSTORE_FILE") ?: releaseSigningProps.getProperty("storeFile")
+val envKeystorePass = System.getenv("DTED_KEYSTORE_PASSWORD") ?: releaseSigningProps.getProperty("storePassword")
+val envKeyAlias = System.getenv("DTED_KEY_ALIAS") ?: releaseSigningProps.getProperty("keyAlias")
+val envKeyPass = System.getenv("DTED_KEY_PASSWORD") ?: releaseSigningProps.getProperty("keyPassword")
+val hasReleaseSigning = !envKeystoreFile.isNullOrBlank() &&
+    file(envKeystoreFile).exists() &&
+    !envKeystorePass.isNullOrBlank() &&
+    !envKeyAlias.isNullOrBlank() &&
+    !envKeyPass.isNullOrBlank()
 
 android {
     namespace = "com.dted.android"
@@ -11,11 +34,30 @@ android {
         applicationId = "com.dted.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 62
-        versionName = "0.6.62"
+        versionCode = 70
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += "arm64-v8a"
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            buildConfigField("boolean", "ENABLE_SELF_UPDATER", "true")
+            buildConfigField("boolean", "ENABLE_QNN_NPU", "true")
+        }
+        create("foss") {
+            dimension = "distribution"
+            versionNameSuffix = "-foss"
+            buildConfigField("boolean", "ENABLE_SELF_UPDATER", "false")
+            buildConfigField("boolean", "ENABLE_QNN_NPU", "false")
         }
     }
 
@@ -26,11 +68,26 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(envKeystoreFile!!)
+                storePassword = envKeystorePass
+                keyAlias = envKeyAlias
+                keyPassword = envKeyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -71,9 +128,9 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
 
-    // Qualcomm Hexagon HTP V79 NPU (ONNX Runtime QNN EP + QAIRT 2.51.0 V79 Stub/Skel)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android-qnn:1.29.0")
-    implementation("com.qualcomm.qti:qnn-runtime:2.51.0")
+    // Qualcomm Hexagon HTP V79 NPU (doar în flavor-ul `full`; flavor-ul `foss` F-Droid rămâne 100% open-source)
+    "fullImplementation"("com.microsoft.onnxruntime:onnxruntime-android-qnn:1.29.0")
+    "fullImplementation"("com.qualcomm.qti:qnn-runtime:2.51.0")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

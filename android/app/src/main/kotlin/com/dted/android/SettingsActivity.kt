@@ -281,10 +281,14 @@ class SettingsActivity : AppCompatActivity() {
             ImeSetupHelper.openAppDetailsSettings(this)
         }
         val btnCheckUpdate = findViewById<Button>(R.id.btnCheckAppUpdate)
-        val curVer = AndroidAppUpdater.currentInstalledVersion(this)
-        btnCheckUpdate.text = "Caută actualizări D&Ted (v$curVer)"
-        btnCheckUpdate.setOnClickListener {
-            checkAndInstallAppUpdate(btnCheckUpdate)
+        if (!BuildConfig.ENABLE_SELF_UPDATER) {
+            btnCheckUpdate.visibility = View.GONE
+        } else {
+            val curVer = AndroidAppUpdater.currentInstalledVersion(this)
+            btnCheckUpdate.text = "Caută actualizări D&Ted (v$curVer)"
+            btnCheckUpdate.setOnClickListener {
+                checkAndInstallAppUpdate(btnCheckUpdate)
+            }
         }
         findViewById<Button>(R.id.btnSettingsAccessibility).setOnClickListener {
             ImeSetupHelper.openAccessibilitySettings(this)
