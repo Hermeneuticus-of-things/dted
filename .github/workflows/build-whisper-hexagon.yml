@@ -53,7 +53,7 @@ jobs:
             -DHEXAGON_SDK_ROOT="$HEX_SDK" \
             -DHEXAGON_TOOLS_ROOT="$HEX_TOOLS"
 
-          cmake --build /tmp/build-hexagon --target dted_whisper -j$(nproc)
+          cmake --build /tmp/build-hexagon -j$(nproc)
 
           mkdir -p /tmp/hexagon-out
           cp /tmp/build-hexagon/libdted_whisper.so /tmp/hexagon-out/
