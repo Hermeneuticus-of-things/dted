@@ -16,6 +16,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -115,8 +116,19 @@ object FeedbackManager {
         val glassDrawable = keyView.background as? KeyboardThemeStyler.LiquidGlassDrawable
         if (glassDrawable != null) {
             glassDrawable.triggerPressIridescence()
+            val density = context.resources.displayMetrics.density
+            val isWide = keyView.width > (110 * density)
+            val targetSx = if (isWide) 1.05f else 1.15f
+            val targetSy = if (isWide) 1.14f else 1.18f
             keyView.animate().cancel()
-            keyView.animate().scaleX(1.045f).scaleY(1.045f).setDuration(55L).start()
+            keyView.animate()
+                .scaleX(targetSx)
+                .scaleY(targetSy)
+                .translationY(-3.5f * density)
+                .translationZ(10f * density)
+                .setDuration(75L)
+                .setInterpolator(OvershootInterpolator(2.2f))
+                .start()
             if (DtedPrefs.getVisualStyle(context) == VisualStyle.POPUP_PREVIEW) {
                 showKeyPreviewPopup(context, keyView, rootView, label)
             }
@@ -190,7 +202,22 @@ object FeedbackManager {
         if (glassDrawable != null) {
             glassDrawable.triggerReleaseIridescence()
             keyView.animate().cancel()
-            keyView.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
+            // Revenire elastică tip picătură Liquid Glass (ușor squash sub 1.0x apoi bounce curat la 1.0x)
+            keyView.animate()
+                .scaleX(0.95f)
+                .scaleY(0.94f)
+                .translationY(0f)
+                .translationZ(0f)
+                .setDuration(80L)
+                .withEndAction {
+                    keyView.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(190L)
+                        .setInterpolator(OvershootInterpolator(3.0f))
+                        .start()
+                }
+                .start()
             dismissKeyPreviewPopup()
             return
         }
@@ -217,6 +244,42 @@ object FeedbackManager {
             keyView.setBackgroundResource(R.drawable.bg_key_normal)
         }
         dismissKeyPreviewPopup()
+    }
+
+    fun animateLiquidGlassTapBounce(context: Context, keyView: View) {
+        if (DtedPrefs.isBatterySaverEnabled(context)) return
+        val glassDrawable = keyView.background as? KeyboardThemeStyler.LiquidGlassDrawable ?: return
+        glassDrawable.triggerTapIridescence()
+        val density = context.resources.displayMetrics.density
+        val isWide = keyView.width > (110 * density)
+        val targetSx = if (isWide) 1.05f else 1.13f
+        val targetSy = if (isWide) 1.13f else 1.16f
+        keyView.animate().cancel()
+        keyView.animate()
+            .scaleX(targetSx)
+            .scaleY(targetSy)
+            .translationY(-3f * density)
+            .translationZ(8f * density)
+            .setDuration(75L)
+            .setInterpolator(OvershootInterpolator(2.0f))
+            .withEndAction {
+                keyView.animate()
+                    .scaleX(0.95f)
+                    .scaleY(0.94f)
+                    .translationY(0f)
+                    .translationZ(0f)
+                    .setDuration(75L)
+                    .withEndAction {
+                        keyView.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(180L)
+                            .setInterpolator(OvershootInterpolator(3.0f))
+                            .start()
+                    }
+                    .start()
+            }
+            .start()
     }
 
     fun showKeyPreviewPopup(context: Context, anchor: View, rootView: View?, label: String) {
