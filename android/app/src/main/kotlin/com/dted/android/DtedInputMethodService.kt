@@ -94,6 +94,7 @@ class DtedInputMethodService : InputMethodService() {
     private var lastAutoCorrection: Pair<String, String>? = null
     private var hasLiveComposing: Boolean = false
     private var composingNeedsSpace: Boolean = false
+    private var appliedKeyboardStyle: String = KeyboardThemeStyler.STYLE_STANDARD
 
     // Referințe in-place pentru actualizare rapidă de Shift FĂRĂ removeAllViews()!
     private val letterKeyBindings = mutableListOf<Triple<TextView, String, TextView?>>() // Main TV, base char, corner hint TV
@@ -873,8 +874,8 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun updateSuggestions() {
         val bar = suggestionsBar ?: return
-        // Respectă preferința independentă a utilizatorului; când e activă, păstrează 34dp fix (zero salt!)
-        if (state.compactVoiceMode || !DtedPrefs.isSuggestionsBarEnabled(this)) {
+        // Respectă preferința independentă a utilizatorului; ascunde bara de sugestii cât timp reviewBar e vizibilă (zero rând gol!)
+        if (state.compactVoiceMode || reviewBar?.visibility == View.VISIBLE || !DtedPrefs.isSuggestionsBarEnabled(this)) {
             bar.visibility = View.GONE
             return
         }
@@ -1079,7 +1080,11 @@ class DtedInputMethodService : InputMethodService() {
                 KeyboardState.ShiftState.CAPS_LOCK -> "⇪"
             }
             val highlighted = state.shift != KeyboardState.ShiftState.OFF
-            if (highlighted) {
+            val glassStyle = DtedPrefs.getKeyboardStyle(this)
+            if (glassStyle != KeyboardThemeStyler.STYLE_STANDARD) {
+                KeyboardThemeStyler.applySingleButton(sv, glassStyle, isAccent = highlighted, isAction = !highlighted)
+                sv.setTypeface(null, if (highlighted) Typeface.BOLD else Typeface.NORMAL)
+            } else if (highlighted) {
                 sv.setBackgroundResource(R.drawable.bg_key_accent)
                 sv.setTextColor(ContextCompat.getColor(this, R.color.dted_on_accent))
                 sv.setTypeface(null, Typeface.BOLD)
@@ -1276,6 +1281,7 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun updateMicVisual(listening: Boolean, elapsedSec: Int) {
         val timeText = "%d:%02d".format(elapsedSec / 60, elapsedSec % 60)
+        val glassStyle = DtedPrefs.getKeyboardStyle(this)
         for (btn in listOfNotNull(keyDtedMic, keyRow4Mic)) {
             if (listening) {
                 btn.text = "■ $timeText"
@@ -1283,10 +1289,14 @@ class DtedInputMethodService : InputMethodService() {
                 btn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_danger))
             } else {
                 btn.text = if (isPasswordField) "🔒" else "🎤"
-                btn.setBackgroundResource(if (isPasswordField) R.drawable.bg_key_action else R.drawable.bg_key_accent)
-                btn.setTextColor(
-                    ContextCompat.getColor(this, if (isPasswordField) R.color.dted_text else R.color.dted_on_accent),
-                )
+                if (glassStyle != KeyboardThemeStyler.STYLE_STANDARD) {
+                    KeyboardThemeStyler.applySingleButton(btn, glassStyle, isAccent = !isPasswordField, isAction = isPasswordField)
+                } else {
+                    btn.setBackgroundResource(if (isPasswordField) R.drawable.bg_key_action else R.drawable.bg_key_accent)
+                    btn.setTextColor(
+                        ContextCompat.getColor(this, if (isPasswordField) R.color.dted_text else R.color.dted_on_accent),
+                    )
+                }
             }
         }
         btnCompactMic?.let { cbtn ->
@@ -1296,13 +1306,46 @@ class DtedInputMethodService : InputMethodService() {
                 cbtn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_danger))
             } else {
                 cbtn.text = "🎤 Dictează local"
-                cbtn.setBackgroundResource(R.drawable.bg_key_accent)
-                cbtn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_accent))
+                if (glassStyle != KeyboardThemeStyler.STYLE_STANDARD) {
+                    KeyboardThemeStyler.applySingleButton(cbtn, glassStyle, isAccent = true, isAction = false)
+                } else {
+                    cbtn.setBackgroundResource(R.drawable.bg_key_accent)
+                    cbtn.setTextColor(ContextCompat.getColor(this, R.color.dted_on_accent))
+                }
             }
         }
     }
 
+    private fun applyKeyboardGlassStyle() {
+        val root = rootView ?: return
+        val style = DtedPrefs.getKeyboardStyle(this)
+        if (style == KeyboardThemeStyler.STYLE_STANDARD) {
+            if (appliedKeyboardStyle != KeyboardThemeStyler.STYLE_STANDARD) {
+                appliedKeyboardStyle = style
+                setInputView(onCreateInputView())
+            }
+            return
+        }
+        appliedKeyboardStyle = style
+        val accentIds = setOf(R.id.keyEnter, R.id.keyDtedMic, R.id.keyRow4Mic, R.id.btnCompactSend)
+        val actionIds = setOf(
+            R.id.keyLang, R.id.keyEmojiPanel, R.id.keyClipboardPanel, R.id.keyCursorPanel,
+            R.id.keyNumpadToggle, R.id.keyUndoPhrase, R.id.keySettings, R.id.keySwitchIme,
+            R.id.keyMode, R.id.keyComma, R.id.keyPeriod, R.id.btnQuickCollapse,
+            R.id.btnCompactExpand, R.id.btnCompactUndo, R.id.btnCompactSwitchIme,
+            R.id.sug1, R.id.sug2, R.id.sug3,
+        )
+        KeyboardThemeStyler.applyToKeyboardRoot(root, style, accentIds, actionIds, R.id.reviewBar)
+        if (engine?.isListening == true) {
+            updateMicVisual(true, 0)
+        }
+        if (state.shift != KeyboardState.ShiftState.OFF) {
+            shiftKeyView?.let { KeyboardThemeStyler.applySingleButton(it, style, isAccent = true, isAction = false) }
+        }
+    }
+
     private fun showStatusBar(text: String) {
+        suggestionsBar?.visibility = View.GONE
         reviewBar?.visibility = View.VISIBLE
         txtReviewStatus?.text = text
     }
@@ -1311,6 +1354,7 @@ class DtedInputMethodService : InputMethodService() {
         voicePulseView?.setMode(VoicePulseView.Mode.IDLE)
         btnQuickCollapse?.visibility = View.GONE
         reviewBar?.visibility = View.GONE
+        updateSuggestions()
     }
 
     private fun scheduleHideStatusIfIdle() {
@@ -1319,13 +1363,17 @@ class DtedInputMethodService : InputMethodService() {
         }, 2000L)
     }
 
-    private fun haptic(view: View) {
-        feedback(view, FeedbackManager.HapticEvent.KEY_TAP)
-    }
-
     private fun feedback(view: View?, event: FeedbackManager.HapticEvent) {
         FeedbackManager.performHaptic(this, view, event)
         FeedbackManager.performSound(this, event)
+        if (view != null && event != FeedbackManager.HapticEvent.KEY_TAP) {
+            (view.background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerTapIridescence()
+        }
+    }
+
+    private fun haptic(view: View) {
+        feedback(view, FeedbackManager.HapticEvent.KEY_TAP)
+        (view.background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerTapIridescence()
     }
 
     private fun deletePreviousWord() {
@@ -1461,7 +1509,8 @@ class DtedInputMethodService : InputMethodService() {
         }
         r3.addView(backspaceView)
 
-        // Colectăm centrele tastelor pentru Glide Typing după layout
+        // Aplică tema Liquid Glass (dacă este activată) + colectează centrele tastelor pentru Glide Typing
+        applyKeyboardGlassStyle()
         lettersFrame?.post { captureKeyCenters() }
     }
 
@@ -1756,7 +1805,7 @@ class DtedInputMethodService : InputMethodService() {
 
     private fun showGlideAlternatives(matches: List<String>) {
         val bar = suggestionsBar ?: return
-        if (matches.size <= 1) return
+        if (matches.size <= 1 || reviewBar?.visibility == View.VISIBLE) return
         bar.visibility = View.VISIBLE
         for (i in sugViews.indices) {
             val w = matches.getOrNull(i).orEmpty()

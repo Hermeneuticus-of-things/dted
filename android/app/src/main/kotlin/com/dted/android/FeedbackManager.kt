@@ -112,6 +112,16 @@ object FeedbackManager {
 
     fun onKeyPressVisual(context: Context, keyView: View, rootView: View?, label: String) {
         if (DtedPrefs.isBatterySaverEnabled(context)) return
+        val glassDrawable = keyView.background as? KeyboardThemeStyler.LiquidGlassDrawable
+        if (glassDrawable != null) {
+            glassDrawable.triggerPressIridescence()
+            keyView.animate().cancel()
+            keyView.animate().scaleX(1.045f).scaleY(1.045f).setDuration(55L).start()
+            if (DtedPrefs.getVisualStyle(context) == VisualStyle.POPUP_PREVIEW) {
+                showKeyPreviewPopup(context, keyView, rootView, label)
+            }
+            return
+        }
         val style = DtedPrefs.getVisualStyle(context)
         if (style == VisualStyle.NONE) return
         val accent = ContextCompat.getColor(context, R.color.dted_accent)
@@ -176,6 +186,14 @@ object FeedbackManager {
     fun onKeyReleaseVisual(context: Context, keyView: View) {
         keyView.alpha = 1.0f
         keyView.isPressed = false
+        val glassDrawable = keyView.background as? KeyboardThemeStyler.LiquidGlassDrawable
+        if (glassDrawable != null) {
+            glassDrawable.triggerReleaseIridescence()
+            keyView.animate().cancel()
+            keyView.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
+            dismissKeyPreviewPopup()
+            return
+        }
         val highContrast = DtedPrefs.isHighContrastEnabled(context)
         val style = DtedPrefs.getVisualStyle(context)
         if (highContrast) {
@@ -205,16 +223,22 @@ object FeedbackManager {
         if (label.isBlank()) return
         dismissKeyPreviewPopup()
         val density = context.resources.displayMetrics.density
+        val glassStyle = DtedPrefs.getKeyboardStyle(context)
         val tv = TextView(context).apply {
             text = label
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-            setTextColor(ContextCompat.getColor(context, R.color.dted_on_accent))
-            setBackgroundResource(R.drawable.bg_key_accent)
+            if (glassStyle != KeyboardThemeStyler.STYLE_STANDARD) {
+                KeyboardThemeStyler.applySingleButton(this, glassStyle, isAccent = false, isAction = false)
+                (background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerPressIridescence()
+            } else {
+                setTextColor(ContextCompat.getColor(context, R.color.dted_on_accent))
+                setBackgroundResource(R.drawable.bg_key_accent)
+            }
             val padH = (16 * density).toInt()
             val padV = (8 * density).toInt()
             setPadding(padH, padV, padH, padV)
-            elevation = 8 * density
+            elevation = 10 * density
         }
         val popup = PopupWindow(
             tv,
