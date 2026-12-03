@@ -110,11 +110,10 @@ Java_com_dted_android_WhisperCppBridge_nativeTranscribe(
         wparams.detect_language = false;
     }
 
+    // condition_on_previous_text = false (previne scurgerea de context și buclele între segmente)
+    wparams.no_context = true;
     if (!prompt.empty()) {
         wparams.initial_prompt = prompt.c_str();
-        wparams.no_context = false;
-    } else {
-        wparams.no_context = true;
     }
 
     const int rc = whisper_full(ctx, wparams, samples.data(), static_cast<int>(samples.size()));
@@ -125,6 +124,10 @@ Java_com_dted_android_WhisperCppBridge_nativeTranscribe(
     std::string result;
     const int nSegments = whisper_full_n_segments(ctx);
     for (int i = 0; i < nSegments; ++i) {
+        // Filtrare explicită pe probabilitatea de non-vorbire calculată de Whisper
+        if (whisper_full_get_segment_no_speech_prob(ctx, i) >= 0.65f) {
+            continue;
+        }
         const char* seg = whisper_full_get_segment_text(ctx, i);
         if (seg) {
             result += seg;
