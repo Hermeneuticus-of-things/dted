@@ -28,7 +28,19 @@ jobs:
           mkdir -p app/src/main/jniLibs/arm64-v8a
           curl -fsSL -o app/src/main/jniLibs/arm64-v8a/libdted_whisper.so \
             https://github.com/Hermeneuticus-of-things/dted/releases/download/models-ro-ggml-v1/libdted_whisper-arm64-v8a.so
+      - name: Decode release keystore (if configured)
+        env:
+          DTED_KEYSTORE_BASE64: ${{ secrets.DTED_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DTED_KEYSTORE_BASE64" ]; then
+            echo "$DTED_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/dted-release.jks"
+            echo "DTED_KEYSTORE_FILE=$RUNNER_TEMP/dted-release.jks" >> "$GITHUB_ENV"
+          fi
       - name: Gradle permissions
         run: chmod +x gradlew
-      - name: Run Android unit tests and assemble APK
-        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
+      - name: Run Android unit tests and assemble full + foss APKs
+        env:
+          DTED_KEYSTORE_PASSWORD: ${{ secrets.DTED_KEYSTORE_PASSWORD }}
+          DTED_KEY_ALIAS: ${{ secrets.DTED_KEY_ALIAS }}
+          DTED_KEY_PASSWORD: ${{ secrets.DTED_KEY_PASSWORD }}
+        run: ./gradlew testFullDebugUnitTest testFossDebugUnitTest assembleFullRelease assembleFossRelease --no-daemon

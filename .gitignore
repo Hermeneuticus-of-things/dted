@@ -54,3 +54,8 @@ program.zip
 _test_audio_*.mp3
 _test_audio_*.wav
 Setup.DTED-*
+
+# Chei de semnare Android (NU se urcă niciodată în repo)
+*.jks
+*.keystore
+signing.properties
