@@ -70,7 +70,7 @@ object DtedPrefs {
     }
 
     fun isCompactOnDictate(context: Context): Boolean =
-        prefs(context).getBoolean("ime_compact_on_dictate", true)
+        prefs(context).getBoolean("ime_compact_on_dictate", false)
 
     fun setCompactOnDictate(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("ime_compact_on_dictate", enabled).apply()

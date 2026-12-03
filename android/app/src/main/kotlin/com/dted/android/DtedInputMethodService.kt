@@ -73,6 +73,8 @@ class DtedInputMethodService : InputMethodService() {
     private var keySpace: TextView? = null
     private var reviewBar: View? = null
     private var txtReviewStatus: TextView? = null
+    private var voicePulseView: VoicePulseView? = null
+    private var btnQuickCollapse: TextView? = null
     private var keyMode: TextView? = null
     private var keyComma: TextView? = null
     private var keyEnter: TextView? = null
@@ -163,14 +165,24 @@ class DtedInputMethodService : InputMethodService() {
                     hideStatusBar()
                 } else {
                     showStatusBar(status)
+                    when {
+                        status.contains("Scriu", ignoreCase = true) || status.contains("Procesez", ignoreCase = true) ->
+                            voicePulseView?.setMode(VoicePulseView.Mode.PROCESSING)
+                        engine?.isListening == true && status.contains("Vorbește", ignoreCase = true) ->
+                            voicePulseView?.setMode(VoicePulseView.Mode.LISTENING)
+                    }
                 }
             },
             onStateChanged = { active ->
                 if (active && DtedPrefs.isCompactOnDictate(this)) {
                     state.compactVoiceMode = true
                 }
-                if (!active) {
-                    // Composing-ul rămas se va rezolva la flush-ul final din stop()
+                if (active) {
+                    voicePulseView?.setMode(VoicePulseView.Mode.LISTENING)
+                    btnQuickCollapse?.visibility = if (state.compactVoiceMode) View.GONE else View.VISIBLE
+                } else {
+                    voicePulseView?.setMode(VoicePulseView.Mode.IDLE)
+                    btnQuickCollapse?.visibility = View.GONE
                 }
                 updateCompactModeVisibility()
                 updateMicVisual(active, 0)
@@ -178,6 +190,11 @@ class DtedInputMethodService : InputMethodService() {
             onElapsedSeconds = { sec ->
                 if (engine?.isListening == true) {
                     updateMicVisual(true, sec)
+                }
+            },
+            onAudioLevel = { level ->
+                if (engine?.isListening == true) {
+                    voicePulseView?.updateAudioLevel(level)
                 }
             },
         )
@@ -229,6 +246,14 @@ class DtedInputMethodService : InputMethodService() {
         compactVoiceBar = view.findViewById(R.id.compactVoiceBar)
         btnCompactMic = view.findViewById(R.id.btnCompactMic)
         btnCompactSend = view.findViewById(R.id.btnCompactSend)
+        voicePulseView = view.findViewById(R.id.voicePulseView)
+        btnQuickCollapse = view.findViewById(R.id.btnQuickCollapse)
+        btnQuickCollapse?.setOnClickListener {
+            haptic(it)
+            state.compactVoiceMode = true
+            btnQuickCollapse?.visibility = View.GONE
+            updateCompactModeVisibility()
+        }
 
         suggestionsBar = view.findViewById(R.id.suggestionsBar)
         sugViews = listOf(
@@ -1283,6 +1308,8 @@ class DtedInputMethodService : InputMethodService() {
     }
 
     private fun hideStatusBar() {
+        voicePulseView?.setMode(VoicePulseView.Mode.IDLE)
+        btnQuickCollapse?.visibility = View.GONE
         reviewBar?.visibility = View.GONE
     }
 
