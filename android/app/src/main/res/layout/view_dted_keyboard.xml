@@ -398,17 +398,33 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/keyComma"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_margin="2dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_key_action"
-                android:gravity="center"
-                android:text=","
-                android:textColor="@color/dted_text"
-                android:textSize="18sp" />
+                android:layout_weight="1">
+
+                <TextView
+                    android:id="@+id/keyComma"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_key_action"
+                    android:gravity="center"
+                    android:text=","
+                    android:textColor="@color/dted_text"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:importantForAccessibility="no"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="3dp"
+                    android:text="⚙"
+                    android:textColor="@color/dted_muted"
+                    android:textSize="9sp" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/keySpace"
@@ -418,7 +434,7 @@
                 android:layout_weight="4.5"
                 android:background="@drawable/bg_key_normal"
                 android:gravity="center"
-                android:text="Română · D&amp;Ted"
+                android:text="Română · FR · EN"
                 android:textColor="@color/dted_muted"
                 android:textSize="13sp" />
 

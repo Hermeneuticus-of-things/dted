@@ -13,9 +13,9 @@ class KeyboardState {
     enum class ShiftState { OFF, ONCE, CAPS_LOCK }
 
     enum class Language(val code: String, val spaceLabel: String) {
-        RO("ro", "Română · D&Ted"),
-        FR("fr", "Français · D&Ted"),
-        EN("en", "English · D&Ted"),
+        RO("ro", "Română · FR · EN"),
+        FR("fr", "Français · EN · RO"),
+        EN("en", "English · RO · FR"),
     }
 
     enum class LayoutType(val label: String) {
