@@ -58,9 +58,9 @@ object RomanianTextProcessor {
         RegexOption.IGNORE_CASE,
     )
 
-    // Detectează bucle de halucinație multi-cuvânt (2..5 tokeni repetați de 3+ ori consecutiv, ex. „de sr-o.numpe de sr-o.numpe...”)
+    // Detectează bucle de halucinație multi-cuvânt (2..5 tokeni repetați de 3+ ori consecutiv, cu suport Unicode RO ă/â/î/ș/ț)
     private val PHRASE_REPEAT_REGEX = Regex(
-        """(\b[\p{L}\d]+(?:[.-][\p{L}\d]+)*(?:\s+[\p{L}\d]+(?:[.-][\p{L}\d]+)*){0,4})(?:\s+\1){2,}""",
+        """(?<![\p{L}\d])([\p{L}\d]+(?:[.-][\p{L}\d]+)*(?:\s+[\p{L}\d]+(?:[.-][\p{L}\d]+)*){0,4})(?:\s+\1){2,}(?![\p{L}\d])""",
         RegexOption.IGNORE_CASE,
     )
 
