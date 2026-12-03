@@ -1,0 +1,167 @@
+{
+  "device_model": "V2454DA",
+  "device_manufacturer": "vivo",
+  "soc_model": "SM8750",
+  "android_sdk": 37,
+  "runtime": "whisper.cpp v1.7.5 (ARM64 NEON + fp16 + dotprod)",
+  "wav_count": 18,
+  "runs": [
+    {
+      "model_id": "whisper-turbo-ro-q4",
+      "model_kind": "WHISPER_CPP_GGML",
+      "provider_requested": "cpu",
+      "provider_initialized": "whisper.cpp-neon",
+      "did_fallback_to_cpu": false,
+      "load_ms": 354,
+      "pss_mb_before": 40,
+      "pss_mb_after": 861,
+      "thermal_status": 0,
+      "clips": [
+        {
+          "file": "noise_01_white.wav",
+          "duration_sec": 4,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "noise_02_fan_hum.wav",
+          "duration_sec": 4,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "noise_03_clicks.wav",
+          "duration_sec": 4,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "noise_04_music_chord.wav",
+          "duration_sec": 4,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "noise_05_wind_rumble.wav",
+          "duration_sec": 4,
+          "decode_ms": 2041,
+          "rtf": 0.51025,
+          "raw_text": "așteptând de așteptând de a făcut o următorilor care arunca și o următorilor care arunca și o următorilor care arunca și o următorilor care arunca și o urm",
+          "post_text": "așteptând de așteptând de a făcut o următorilor care arunca și o urm"
+        },
+        {
+          "file": "noise_06_clipping_burst.wav",
+          "duration_sec": 3,
+          "decode_ms": 2,
+          "rtf": 6.666666666666666E-4,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_01_025s.wav",
+          "duration_sec": 0.25,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_02_050s.wav",
+          "duration_sec": 0.5,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_03_1s.wav",
+          "duration_sec": 1,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_04_2s.wav",
+          "duration_sec": 2,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_05_5s.wav",
+          "duration_sec": 5,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_06_10s.wav",
+          "duration_sec": 10,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_07_30s.wav",
+          "duration_sec": 30,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "sil_08_low_70db.wav",
+          "duration_sec": 3,
+          "decode_ms": 0,
+          "rtf": 0,
+          "raw_text": "",
+          "post_text": ""
+        },
+        {
+          "file": "speech_01_interrupted_2s.wav",
+          "duration_sec": 2,
+          "decode_ms": 957,
+          "rtf": 0.4785,
+          "raw_text": "unu și unu și unu și unu și unu doi și nivelul doi și nivelul trei.",
+          "post_text": "unu și unu doi și nivelul doi și nivelul trei."
+        },
+        {
+          "file": "speech_02_clean_4s.wav",
+          "duration_sec": 4,
+          "decode_ms": 1276,
+          "rtf": 0.319,
+          "raw_text": "unul unu nivelul unu nivelul doi și nivelul unu nivelul doi și nivelul trei cu atenție da să nu îngreșești",
+          "post_text": "unul unu nivelul unu nivelul doi și nivelul unu nivelul doi și nivelul trei cu atenție da să nu îngreșești"
+        },
+        {
+          "file": "speech_03_snr10_8s.wav",
+          "duration_sec": 8,
+          "decode_ms": 2052,
+          "rtf": 0.2565,
+          "raw_text": "unu unu alu doi și nivelul trei patenție da că nu îngreșești nimic și să verifici alte ăă",
+          "post_text": "unu unu alu doi și nivelul trei patenție da că nu îngreșești nimic și să verifici alte ăă"
+        },
+        {
+          "file": "speech_04_full_24s.wav",
+          "duration_sec": 23.84,
+          "decode_ms": 6489,
+          "rtf": 0.27218959731543624,
+          "raw_text": "unu unu nivelul doi și nivelul trei cu atenție da să nu îngreșești nimic și să verifici atent că toate rude cozurile și eroile sunt rezolvate și dacă sunt probleme de utilizator cris ux în care dispare toate statura nu e pusă bine nu se vede tot făr de stelește toate",
+          "post_text": "unu unu nivelul doi și nivelul trei cu atenție da să nu îngreșești nimic și să verifici atent că toate rude cozurile și eroile sunt rezolvate și dacă sunt probleme de utilizator cris ux în care dispare toate statura nu e pusă bine nu se vede tot făr de stelește toate"
+        }
+      ]
+    }
+  ]
+}

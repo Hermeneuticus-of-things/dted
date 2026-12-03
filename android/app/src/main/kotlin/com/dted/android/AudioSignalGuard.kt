@@ -15,7 +15,7 @@ object AudioSignalGuard {
     const val MIN_VOICED_FRAMES = 9 // >= 180 ms de voce reală (respinge click-uri de 20-60 ms!)
     const val MIN_SPEECH_TO_NOISE = 2.8f
     const val NORMALIZE_TARGET = 0.85f
-    const val MAX_GAIN = 25.0f
+    const val MAX_GAIN = 22.0f
 
     fun isSilenceOrFlatNoise(samples: FloatArray): Boolean {
         if (samples.size < FRAME_SIZE * MIN_VOICED_FRAMES) return true

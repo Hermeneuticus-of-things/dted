@@ -11,8 +11,8 @@ android {
         applicationId = "com.dted.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 47
-        versionName = "0.6.47"
+        versionCode = 48
+        versionName = "0.6.48"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
