@@ -14,12 +14,12 @@
     <FrameLayout
         android:id="@+id/keyboardResizeHandle"
         android:layout_width="match_parent"
-        android:layout_height="14dp"
+        android:layout_height="18dp"
         android:contentDescription="Trage sus sau jos pentru a redimensiona tastatura">
 
         <View
             android:id="@+id/resizePill"
-            android:layout_width="40dp"
+            android:layout_width="42dp"
             android:layout_height="3.5dp"
             android:layout_gravity="center"
             android:alpha="0.45"
