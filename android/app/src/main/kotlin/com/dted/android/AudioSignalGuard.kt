@@ -14,33 +14,24 @@ object AudioSignalGuard {
     const val SILENCE_PEAK_FLOOR = 0.002f
     const val MIN_VOICED_FRAMES = 9 // >= 180 ms de voce reală (respinge click-uri de 20-60 ms!)
     const val MIN_SPEECH_TO_NOISE = 2.8f
-    const val MIN_SPEECH_BAND_RATIO = 0.11f // respinge huruitul de vânt / 50-100Hz (<200Hz are raport diff/rms < 0.08)
     const val NORMALIZE_TARGET = 0.85f
-    const val MAX_GAIN = 8.0f // maxim +18 dB (nu mai amplifică 25× zgomotul de fond!)
+    const val MAX_GAIN = 22.0f
 
     fun isSilenceOrFlatNoise(samples: FloatArray): Boolean {
         if (samples.size < FRAME_SIZE * MIN_VOICED_FRAMES) return true
         val frames = samples.size / FRAME_SIZE
         val rmsList = FloatArray(frames)
-        val bandRatioList = FloatArray(frames)
         var peak = 0f
         for (f in 0 until frames) {
             var sumSq = 0.0
-            var diffSq = 0.0
             val base = f * FRAME_SIZE
-            var prev = samples[base]
             for (i in 0 until FRAME_SIZE) {
                 val s = samples[base + i]
                 val a = abs(s)
                 if (a > peak) peak = a
                 sumSq += s.toDouble() * s.toDouble()
-                val d = (s - prev).toDouble()
-                diffSq += d * d
-                prev = s
             }
-            val rms = sqrt(sumSq / FRAME_SIZE).toFloat()
-            rmsList[f] = rms
-            bandRatioList[f] = if (rms > 1e-6f) (sqrt(diffSq / FRAME_SIZE).toFloat() / rms) else 0f
+            rmsList[f] = sqrt(sumSq / FRAME_SIZE).toFloat()
         }
         if (peak < SILENCE_PEAK_FLOOR) return true
 
@@ -49,12 +40,10 @@ object AudioSignalGuard {
         val voiceThreshold = max(0.006f, noise * MIN_SPEECH_TO_NOISE)
 
         var voicedFrames = 0
-        for (f in 0 until frames) {
-            if (rmsList[f] >= voiceThreshold && bandRatioList[f] >= MIN_SPEECH_BAND_RATIO) {
-                voicedFrames++
-            }
+        for (r in rmsList) {
+            if (r >= voiceThreshold) voicedFrames++
         }
-        // Un click de deget are 1-3 cadre, vântul are raport spectral < 0.11; vocea reală are >= 180 ms în banda vocală
+        // Un click de deget pe ecran are 1-3 cadre (20-60 ms), niciodată >= 180 ms de voce continuă
         return voicedFrames < MIN_VOICED_FRAMES
     }
 

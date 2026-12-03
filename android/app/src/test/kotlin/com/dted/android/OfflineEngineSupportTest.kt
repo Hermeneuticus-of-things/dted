@@ -34,17 +34,6 @@ class OfflineEngineSupportTest {
         }
         assertTrue(AudioSignalGuard.isSilenceOrFlatNoise(screenTapClick))
         assertFalse(AudioSignalGuard.normalizeForWhisper(screenTapClick).second)
-
-        // Huruit de vânt modulat la frecvență joasă (<200 Hz, exact proba noise_05_wind_rumble!) -> RESPINS!
-        val windRumble = FloatArray(4 * 16_000)
-        var v = 0.0
-        val rng = java.util.Random(42)
-        for (i in windRumble.indices) {
-            v = 0.96 * v + 0.04 * (rng.nextDouble() * 0.5 - 0.25)
-            windRumble[i] = (v * (0.5 + 0.5 * sin(2.0 * Math.PI * 0.4 * i / 16_000.0))).toFloat()
-        }
-        assertTrue(AudioSignalGuard.isSilenceOrFlatNoise(windRumble))
-        assertFalse(AudioSignalGuard.normalizeForWhisper(windRumble).second)
     }
 
     @Test
