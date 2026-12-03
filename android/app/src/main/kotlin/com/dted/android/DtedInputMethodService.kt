@@ -1367,13 +1367,13 @@ class DtedInputMethodService : InputMethodService() {
         FeedbackManager.performHaptic(this, view, event)
         FeedbackManager.performSound(this, event)
         if (view != null && event != FeedbackManager.HapticEvent.KEY_TAP) {
-            (view.background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerTapIridescence()
+            FeedbackManager.animateLiquidGlassTapBounce(this, view)
         }
     }
 
     private fun haptic(view: View) {
         feedback(view, FeedbackManager.HapticEvent.KEY_TAP)
-        (view.background as? KeyboardThemeStyler.LiquidGlassDrawable)?.triggerTapIridescence()
+        FeedbackManager.animateLiquidGlassTapBounce(this, view)
     }
 
     private fun deletePreviousWord() {

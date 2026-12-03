@@ -576,6 +576,9 @@ object KeyboardThemeStyler {
             }
         }
         if (view is ViewGroup) {
+            // Permite tastelor Liquid Glass să facă bounce elastic deasupra rândurilor fără tăiere (clipping)
+            view.clipChildren = false
+            view.clipToPadding = false
             for (i in 0 until view.childCount) {
                 applyRecursive(view.getChildAt(i), p, density, accentIds, actionIds, reviewBarId)
             }
