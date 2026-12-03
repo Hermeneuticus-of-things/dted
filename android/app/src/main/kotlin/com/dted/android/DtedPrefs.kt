@@ -69,6 +69,14 @@ object DtedPrefs {
         prefs(context).edit().putString("active_model_id", modelId).apply()
     }
 
+    fun getKeyboardStyle(context: Context): String =
+        prefs(context).getString("ime_visual_style", KeyboardThemeStyler.STYLE_STANDARD)
+            ?: KeyboardThemeStyler.STYLE_STANDARD
+
+    fun setKeyboardStyle(context: Context, style: String) {
+        prefs(context).edit().putString("ime_visual_style", style).apply()
+    }
+
     fun isCompactOnDictate(context: Context): Boolean =
         prefs(context).getBoolean("ime_compact_on_dictate", false)
 

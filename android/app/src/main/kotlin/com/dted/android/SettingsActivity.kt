@@ -53,6 +53,10 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnThemeSystem: Button
     private lateinit var btnThemeLight: Button
     private lateinit var btnThemeDark: Button
+    private lateinit var btnGlassStandard: Button
+    private lateinit var btnGlassDark: Button
+    private lateinit var btnGlassLight: Button
+    private lateinit var btnGlassSapphire: Button
     private lateinit var btnProvider: Button
     private lateinit var txtHardwareDiagnostic: TextView
 
@@ -213,6 +217,28 @@ class SettingsActivity : AppCompatActivity() {
         btnThemeDark.setOnClickListener {
             DtedPrefs.setTheme(this, DtedPrefs.THEME_DARK)
             refreshThemeButtons()
+        }
+
+        btnGlassStandard = findViewById(R.id.btnGlassStandard)
+        btnGlassDark = findViewById(R.id.btnGlassDark)
+        btnGlassLight = findViewById(R.id.btnGlassLight)
+        btnGlassSapphire = findViewById(R.id.btnGlassSapphire)
+
+        btnGlassStandard.setOnClickListener {
+            DtedPrefs.setKeyboardStyle(this, KeyboardThemeStyler.STYLE_STANDARD)
+            refreshGlassStyleButtons()
+        }
+        btnGlassDark.setOnClickListener {
+            DtedPrefs.setKeyboardStyle(this, KeyboardThemeStyler.STYLE_GLASS_DARK)
+            refreshGlassStyleButtons()
+        }
+        btnGlassLight.setOnClickListener {
+            DtedPrefs.setKeyboardStyle(this, KeyboardThemeStyler.STYLE_GLASS_LIGHT)
+            refreshGlassStyleButtons()
+        }
+        btnGlassSapphire.setOnClickListener {
+            DtedPrefs.setKeyboardStyle(this, KeyboardThemeStyler.STYLE_GLASS_SAPPHIRE)
+            refreshGlassStyleButtons()
         }
 
         btnModelEekRo.setOnClickListener { onModelAction(OfflineModelManager.WHISPER_TURBO_CPP_Q5) }
@@ -546,6 +572,7 @@ class SettingsActivity : AppCompatActivity() {
             DtedPrefs.resetPersonalization(this)
             syncErgonomicControls()
             refreshThemeButtons()
+            refreshGlassStyleButtons()
             Toast.makeText(this, "Personalizarea a fost resetată la valorile implicite.", Toast.LENGTH_LONG).show()
         }
 
@@ -556,6 +583,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         refreshThemeButtons()
+        refreshGlassStyleButtons()
         refreshImeSetupUi()
         refreshModelsUi()
     }
@@ -565,6 +593,14 @@ class SettingsActivity : AppCompatActivity() {
         btnThemeSystem.text = if (current == DtedPrefs.THEME_SYSTEM) "✓ Sistem" else "Sistem"
         btnThemeLight.text = if (current == DtedPrefs.THEME_LIGHT) "✓ Luminos" else "Luminos"
         btnThemeDark.text = if (current == DtedPrefs.THEME_DARK) "✓ Întunecat" else "Întunecat"
+    }
+
+    private fun refreshGlassStyleButtons() {
+        val current = DtedPrefs.getKeyboardStyle(this)
+        btnGlassStandard.text = if (current == KeyboardThemeStyler.STYLE_STANDARD) "✓ Standard" else "Standard"
+        btnGlassDark.text = if (current == KeyboardThemeStyler.STYLE_GLASS_DARK) "✓ Glass Negru" else "Glass Negru"
+        btnGlassLight.text = if (current == KeyboardThemeStyler.STYLE_GLASS_LIGHT) "✓ Glass Luminos" else "Glass Luminos"
+        btnGlassSapphire.text = if (current == KeyboardThemeStyler.STYLE_GLASS_SAPPHIRE) "✓ Glass Safir" else "Glass Safir"
     }
 
     override fun onResume() {
