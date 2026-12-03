@@ -6,9 +6,25 @@
     android:background="@color/dted_bg"
     android:orientation="vertical"
     android:paddingStart="4dp"
-    android:paddingTop="4dp"
+    android:paddingTop="0dp"
     android:paddingEnd="4dp"
     android:paddingBottom="8dp">
+
+    <!-- Mâner discret de redimensionare: trage sus/jos pentru mărire sau micșorare (dublu-tap = 100%) -->
+    <FrameLayout
+        android:id="@+id/keyboardResizeHandle"
+        android:layout_width="match_parent"
+        android:layout_height="14dp"
+        android:contentDescription="Trage sus sau jos pentru a redimensiona tastatura">
+
+        <View
+            android:id="@+id/resizePill"
+            android:layout_width="40dp"
+            android:layout_height="3.5dp"
+            android:layout_gravity="center"
+            android:alpha="0.45"
+            android:background="@drawable/bg_resize_pill" />
+    </FrameLayout>
 
     <!-- Bara de stare dictare (DEASUPRA, cu vumetru animat + buton opțional de pliere) -->
     <LinearLayout

@@ -249,6 +249,7 @@ class DtedInputMethodService : InputMethodService() {
         btnCompactSend = view.findViewById(R.id.btnCompactSend)
         voicePulseView = view.findViewById(R.id.voicePulseView)
         btnQuickCollapse = view.findViewById(R.id.btnQuickCollapse)
+        setupResizeDragHandle(view)
         btnQuickCollapse?.setOnClickListener {
             haptic(it)
             state.compactVoiceMode = true
@@ -580,16 +581,89 @@ class DtedInputMethodService : InputMethodService() {
         }
         container.layoutParams = lp
 
+        applyRowHeightsForScale(DtedPrefs.getScalePercent(this))
+    }
+
+    private fun applyRowHeightsForScale(scalePct: Int) {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val orientFactor = if (isLandscape) 0.74f else 1.0f
-        val scale = (DtedPrefs.getScalePercent(this) / 100f) * orientFactor
-        val mainRowH = dp((44 * scale).toInt().coerceIn(30, 62))
-        val subRowH = dp((34 * scale).toInt().coerceIn(24, 48))
+        val scale = (scalePct.coerceIn(80, 135) / 100f) * orientFactor
+        val mainRowH = dp((44 * scale).toInt().coerceIn(30, 64))
+        val subRowH = dp((34 * scale).toInt().coerceIn(24, 50))
         listOf(row1, row2, row3, row4).forEach { r ->
             r?.layoutParams = r?.layoutParams?.apply { height = mainRowH }
         }
         listOf(rowNumbers, rowDiacritics).forEach { r ->
             r?.layoutParams = r?.layoutParams?.apply { height = subRowH }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupResizeDragHandle(root: View) {
+        val handle = root.findViewById<View>(R.id.keyboardResizeHandle) ?: return
+        val pill = root.findViewById<View>(R.id.resizePill)
+        val density = resources.displayMetrics.density
+        var startRawY = 0f
+        var startPct = 100
+        var lastAppliedPct = 100
+        var dragged = false
+        var lastTapTime = 0L
+
+        handle.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startRawY = event.rawY
+                    startPct = DtedPrefs.getScalePercent(this)
+                    lastAppliedPct = startPct
+                    dragged = false
+                    pill?.animate()?.alpha(0.95f)?.scaleX(1.35f)?.setDuration(80L)?.start()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val deltaPx = startRawY - event.rawY // sus = pozitiv (mărește), jos = negativ (micșorează)
+                    if (!dragged && abs(deltaPx) > 6f * density) {
+                        dragged = true
+                        FeedbackManager.performHaptic(this, v, FeedbackManager.HapticEvent.KEY_TAP)
+                    }
+                    if (dragged) {
+                        val deltaPct = (deltaPx / (3.0f * density)).toInt()
+                        val newPct = (startPct + deltaPct).coerceIn(80, 135)
+                        if (newPct != lastAppliedPct) {
+                            lastAppliedPct = newPct
+                            applyRowHeightsForScale(newPct)
+                            if (engine?.isListening != true) {
+                                showStatusBar("↕ Mărime tastatură: $newPct%  (dublu-tap = 100%)")
+                            }
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pill?.animate()?.alpha(0.45f)?.scaleX(1f)?.setDuration(140L)?.start()
+                    if (dragged) {
+                        DtedPrefs.setScalePercent(this, lastAppliedPct)
+                        FeedbackManager.performHaptic(this, v, FeedbackManager.HapticEvent.SUGGESTION_CONFIRM)
+                        scheduleHideStatusIfIdle()
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastTapTime in 40L..320L) {
+                            // Dublu-tap pe mânerul de sus -> resetare rapidă la 100%
+                            lastTapTime = 0L
+                            DtedPrefs.setScalePercent(this, 100)
+                            applyRowHeightsForScale(100)
+                            FeedbackManager.performHaptic(this, v, FeedbackManager.HapticEvent.SUGGESTION_CONFIRM)
+                            if (engine?.isListening != true) {
+                                showStatusBar("↕ Mărime tastatură resetată: 100%")
+                                scheduleHideStatusIfIdle()
+                            }
+                        } else {
+                            lastTapTime = now
+                        }
+                    }
+                    true
+                }
+                else -> false
+            }
         }
     }
 

@@ -11,8 +11,8 @@ android {
         applicationId = "com.dted.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 60
-        versionName = "0.6.60"
+        versionCode = 61
+        versionName = "0.6.61"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += "arm64-v8a"
